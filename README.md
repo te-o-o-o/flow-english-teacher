@@ -23,6 +23,8 @@ claude --plugin-dir "$PWD"
 
 ## Usage
 
+In the Claude desktop app (Code tab, local session), a small owl sits on the message box, at its left: click it to open the teacher, and again to fold it. It reads along with a magnifying glass, and jumps when your answer is right. It holds still if your system asks for less motion.
+
 Write to Claude as usual. Say "stop correcting me" to pause it for the session.
 
 The line shows either the lesson's title or a sentence to complete. The button at its right picks which: `mix` (both, at random), `lesson` or `quiz`. Your choice is kept.

@@ -1,5 +1,6 @@
 import { expect, mock, test } from 'claude-code/testing'
 
+import { HEIGHT, JUMP_TICKS, WIDTH, draw } from '../hooks/owl'
 import { NO_SCORE, addAnswer, cloze, grade, isRight, lessons, parseLearner, pick } from '../hooks/lessons'
 
 const BAND = {
@@ -24,42 +25,37 @@ test('the button goes round mix, lesson and quiz, and a quiz hides its answer', 
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
 
-  for (const surface of ['terminal', 'desktop'] as const) {
-    const ui = await $.ui.mount({ ...BAND, surface })
-    const mode = async () => (await ui.find({ key: 'mode' }))?.text
-    const line = async () => (await ui.find({ key: 'open' }))?.text ?? ''
-    expect(await mode()).toMatch(/mix/)
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  const mode = async () => (await ui.find({ key: 'mode' }))?.text
+  const line = async () => (await ui.find({ key: 'open' }))?.text ?? ''
+  expect(await mode()).toMatch(/mix/)
 
-    await ui.press({ key: 'mode' })
-    expect(await mode()).toMatch(/lesson/)
-    const first = await line()
-    expect(lessons.some(l => first.includes(l.title))).toBe(true)
-    await ui.press({ key: 'open' })
-    await ui.press({ key: 'next' })
-    expect(await ui.find({ key: 'got-it' })).toBeDefined() // a lesson opens at once
-    await ui.press({ key: 'got-it' })
-    expect(await ui.find({ key: 'got-it' })).toBeUndefined()
-    expect((await line()) === first).toBe(false)
+  await ui.press({ key: 'mode' })
+  expect(await mode()).toMatch(/lesson/)
+  const first = await line()
+  expect(lessons.some(l => first.includes(l.title))).toBe(true)
+  await ui.press({ key: 'open' })
+  await ui.press({ key: 'next' })
+  expect(await ui.find({ key: 'got-it' })).toBeDefined() // a lesson opens at once
+  await ui.press({ key: 'got-it' })
+  expect(await ui.find({ key: 'got-it' })).toBeUndefined()
+  expect((await line()) === first).toBe(false)
 
-    await ui.press({ key: 'mode' })
-    expect(await mode()).toMatch(/quiz/)
-    expect(await line()).toMatch(/______/)
-    await ui.input({ key: 'answer', text: 'nonsense' })
-    expect(await ui.find({ type: 'Text', text: /✗ nonsense/ })).toBeDefined()
-    await ui.press({ key: 'next' })
-    const asked = await line() // folded again, the answer hidden
-    const right = lessons.map(l => cloze(l.example)).find(c => asked.includes(`${c.before}______ (${c.hint})${c.after}`))
-    await ui.input({ key: 'answer', text: ` ${right?.answer.toUpperCase()} ` })
-    expect(await ui.find({ type: 'Text', text: /Correct/ })).toBeDefined()
-    await ui.press({ key: 'next' })
-    await ui.press({ key: 'open' }) // giving up shows the lesson, with no verdict
-    expect(await ui.find({ key: 'got-it' })).toBeDefined()
-    expect(await ui.find({ type: 'Text', text: /✗|Correct/ })).toBeUndefined()
-    await ui.press({ key: 'close' })
-
-    await ui.press({ key: 'mode' }) // back to mix for the next surface
-    await ui.unmount()
-  }
+  await ui.press({ key: 'mode' })
+  expect(await mode()).toMatch(/quiz/)
+  expect(await line()).toMatch(/______/)
+  await ui.input({ key: 'answer', text: 'nonsense' })
+  expect(await ui.find({ type: 'Text', text: /✗ nonsense/ })).toBeDefined()
+  await ui.press({ key: 'next' })
+  const asked = await line() // folded again, the answer hidden
+  const right = lessons.map(l => cloze(l.example)).find(c => asked.includes(`${c.before}______ (${c.hint})${c.after}`))
+  await ui.input({ key: 'answer', text: ` ${right?.answer.toUpperCase()} ` })
+  expect(await ui.find({ type: 'Text', text: /Correct/ })).toBeDefined()
+  await ui.press({ key: 'next' })
+  await ui.press({ key: 'open' }) // giving up shows the lesson, with no verdict
+  expect(await ui.find({ key: 'got-it' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /✗|Correct/ })).toBeUndefined()
+  await ui.press({ key: 'close' })
 })
 
 test('without the binary, a lesson still shows', async ($, on) => {
@@ -110,6 +106,39 @@ test('contractions, case and punctuation are forgiven, another word is not', () 
   expect(isRight('figured out', 'figure out')).toBe(false)
 })
 
+test('the desktop app starts with a pill, unfolds on a click, and keeps the score', async ($, on) => {
+  mock.store(on)
+  on('process.run', () => ({ value: { exitCode: 0, stdout: B1, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const pill = async () => (await ui.find({ type: 'Text', text: /^English/ }))?.text
+
+  expect(await pill()).toBe('English')
+  expect(await ui.find({ key: 'mode' })).toBeUndefined()
+  await ui.press({ key: 'unfold' })
+  expect(await pill()).toBeUndefined()
+  await ui.press({ key: 'mode' })
+  expect(await ui.find({ key: 'got-it' })).toBeDefined() // a lesson shows at once
+  await ui.press({ key: 'mode' })
+  expect(await ui.find({ key: 'got-it' })).toBeUndefined() // a quiz hides its answer
+
+  await ui.input({ key: 'answer', text: 'nonsense' })
+  await ui.press({ key: 'next' })
+  const asked = (await ui.find({ key: 'open' }))?.text ?? ''
+  const right = lessons.map(l => cloze(l.example)).find(c => asked.includes(`${c.before}______ (${c.hint})${c.after}`))
+  await ui.input({ key: 'answer', text: right?.answer ?? '' })
+  expect(await ui.find({ type: 'Text', text: /Correct/ })).toBeDefined()
+  await ui.press({ key: 'close' })
+  expect(await pill()).toBe('English · 1/2')
+
+  await ui.press({ key: 'unfold' })
+  expect((await ui.find({ key: 'open' }))?.text === asked).toBe(false) // an answer seen is not asked again
+  await ui.press({ key: 'open' })
+  await ui.press({ key: 'close' })
+  expect(await pill()).toBe('English · 1/2') // giving up costs nothing
+})
+
 test('the grade covers the last 10 answers, the streak stops at a mistake', () => {
   let score = NO_SCORE
   expect(grade(score)).toBe('')
@@ -117,4 +146,52 @@ test('the grade covers the last 10 answers, the streak stops at a mistake', () =
   expect(grade(score)).toBe('9/10')
   expect(score.streak).toBe(9)
   expect(addAnswer(score, false).streak).toBe(0)
+})
+
+test('once its icon shows, the desktop app keeps the band empty until a click', async ($, on) => {
+  mock.store(on)
+  on('process.run', () => ({ value: { exitCode: 0, stdout: B1, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  const band = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  expect(await band.find({ key: 'unfold' })).toBeDefined() // no icon yet: the pill stands in
+
+  const icon = await $.ui.mount({
+    plugin: BAND.plugin,
+    component: 'BesidePrompt',
+    surface: 'desktop',
+    props: { maxColumns: 6, floatRows: 10, floatColumns: 112, isWorking: false, view: {} },
+  })
+  expect(await band.find({ key: 'unfold' })).toBeUndefined()
+  await icon.pointer({ type: 'down', x: 1, y: 2, button: 'left' })
+  expect(await band.find({ key: 'mode' })).toBeDefined()
+  await icon.pointer({ type: 'down', x: 1, y: 2, button: 'left' })
+  expect(await band.find({ key: 'mode' })).toBeUndefined()
+
+  // A right answer makes the owl leave the box, then land again.
+  const feet = async () => Math.max(...(await icon.findAll({ type: 'Box', in: 'icon' })).map(b => Number(b.props.top ?? 0)))
+  const ground = await feet()
+  await icon.pointer({ type: 'down', x: 1, y: 2, button: 'left' })
+  for (let i = 0; i < 3 && !/quiz/.test((await band.find({ key: 'mode' }))?.text ?? ''); i++) await band.press({ key: 'mode' })
+  const asked = (await band.find({ key: 'open' }))?.text ?? ''
+  const right = lessons.map(l => cloze(l.example)).find(c => asked.includes(`${c.before}______ (${c.hint})${c.after}`))
+  await band.input({ key: 'answer', text: right?.answer ?? '' })
+  await icon.advance(350)
+  expect((await feet()) < ground).toBe(true)
+  await icon.advance(2000)
+  expect(await feet()).toBe(ground)
+})
+
+test('the owl keeps its size, winks, reads with a glass when open, and jumps', () => {
+  const still = draw({ tick: 0, isOpen: false, jump: 0 }).join()
+  for (const isOpen of [false, true]) {
+    for (let tick = 0; tick < 160; tick++) {
+      const rows = draw({ tick, isOpen, jump: Math.max(0, JUMP_TICKS - tick) })
+      expect(rows.length === HEIGHT && rows.every(r => r.length === WIDTH)).toBe(true)
+    }
+  }
+  expect(draw({ tick: 79, isOpen: false, jump: 0 }).join() === still).toBe(false)
+  expect(draw({ tick: 0, isOpen: true, jump: 0 }).join()).toMatch(/G/)
+  expect(/G/.test(still)).toBe(false)
+  expect(draw({ tick: 0, isOpen: false, jump: 15 }).at(-1)).toBe('.'.repeat(WIDTH))
 })

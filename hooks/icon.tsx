@@ -1,0 +1,70 @@
+import type { ClientModule } from 'claude-code'
+
+import { HEIGHT, INKS, JUMP_TICKS, TICK_MS, WIDTH, draw } from './owl'
+import type { Moment } from './owl'
+
+// The desktop app's way in: the owl, perched on the message box. A Client, because
+// nothing else drawn there can be clicked; one Box per run of pixels, because the app
+// takes no picture there (busy-clawd, MIT, showed that this works).
+
+// A cell of the app is 2.25 times as tall as it is wide, so these make square pixels.
+const DOWN = 0.15
+const ACROSS = DOWN * 2.25
+export const COLUMNS = WIDTH * ACROSS
+export const ROWS = HEIGHT * DOWN
+
+// Neighbours overlap by a hair: the app rounds sizes, and a gap would show as a line.
+const HAIR = 0.003
+
+type Props = { isOpen: boolean; streak: number }
+
+// Kept beside the surface, whose own state is only what was last drawn.
+const lives = new WeakMap<object, Moment & { streak: number }>()
+
+export const Icon: ClientModule<Props, string> = ({ isOpen, streak }, surface) => {
+  const { Box } = surface.elements
+  let life = lives.get(surface)
+  if (life === undefined) {
+    const fresh = { tick: 0, isOpen, jump: 0, streak }
+    life = fresh
+    lives.set(surface, fresh)
+    // A render hook may not write state, so the icon itself tells that it shows.
+    surface.post('shown')
+    surface.onPointer(e => {
+      // Not the empty air above it, which is only room to jump.
+      if (e.type === 'down' && e.button === 'left' && e.y >= Math.floor(ROWS - 16 * DOWN)) surface.post('toggle')
+    })
+    surface.every(TICK_MS, () => {
+      if (surface.isMotionReduced) {
+        Object.assign(fresh, { tick: 0, jump: 0 })
+      } else if (surface.isWindowFocused || fresh.jump > 0) {
+        fresh.tick += 1
+        fresh.jump = Math.max(0, fresh.jump - 1)
+      }
+      const now = draw(fresh).join()
+      if (now !== surface.state) surface.setState(now)
+    })
+  }
+  // One more right answer. Folded, it is only the saved score being read at the start.
+  if (isOpen && streak > life.streak && !surface.isMotionReduced) life.jump = JUMP_TICKS
+  Object.assign(life, { isOpen, streak })
+
+  return (
+    <Box width={COLUMNS} height={ROWS}>
+      {draw(life).flatMap((row, y) =>
+        [...row.matchAll(/([A-Z])\1*/g)].map(({ 0: run, index }) => (
+          <Box
+            position="absolute"
+            left={index * ACROSS}
+            top={y * DOWN}
+            width={run.length * ACROSS + HAIR}
+            height={DOWN + HAIR}
+            backgroundColor={INKS[run[0] ?? ''] ?? '#000000'}
+          />
+        )),
+      )}
+    </Box>
+  )
+}
+
+export default Icon

@@ -1,6 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
+import { COLUMNS, ROWS } from './icon'
 import { MODES, NO_SCORE, addAnswer, cloze, grade, isRight, lessons, parseLearner, pick } from './lessons'
 import type { Kind, Mode, Score } from './lessons'
 
@@ -10,6 +11,8 @@ import type { Kind, Mode, Score } from './lessons'
 const lesson = atom({ plugin: 'flow-english-teacher', key: 'lesson' } as const, null)
 const isQuiz = atom({ plugin: 'flow-english-teacher', key: 'isQuiz' } as const, false)
 const isOpen = atom({ plugin: 'flow-english-teacher', key: 'isOpen' } as const, false)
+const isUnfolded = atom({ plugin: 'flow-english-teacher', key: 'isUnfolded' } as const, false)
+const hasIcon = atom({ plugin: 'flow-english-teacher', key: 'hasIcon' } as const, false)
 const score = atom({ plugin: 'flow-english-teacher', key: 'score' } as const, NO_SCORE)
 const typed = atom({ plugin: 'flow-english-teacher', key: 'typed' } as const, null)
 const mode = atom({ plugin: 'flow-english-teacher', key: 'mode' } as const, 'mix')
@@ -73,6 +76,36 @@ export const register: Register = on => {
     await update($, score, () => points)
     await advance($)
     return started
+  })
+
+  // The desktop app frames whatever is above the prompt, across its whole width. So the
+  // way in is an owl on the message box's left end, and the band stays empty until it is opened.
+  on('ui.render', { component: 'BesidePrompt' }, async ($, e, next) => {
+    const id = await read($, lesson)
+    const now = lessons.find(l => l.id === id)
+    if (e.surface !== 'desktop' || now === undefined) {
+      return next(e)
+    }
+    const { Box, Client } = $.ui.resolve(e)
+    // Offsets count from the message box's right end. The app does not give its width, but
+    // it is the pane's less a gutter on each side: the free columns, and one it keeps.
+    const width = e.props.floatColumns - 2 * (e.props.maxColumns + 1)
+    return (
+      <Box width={0} height={0}>
+        <Box position="absolute" anchor="above" bottom={0} left={2 - width} width={COLUMNS} height={ROWS}>
+          <Client key="icon" module="./icon.tsx" width={COLUMNS} height={ROWS} props={{ isOpen: await read($, isUnfolded), streak: (await read($, score)).streak }} />
+        </Box>
+      </Box>
+    )
+  })
+
+  on('ui.message', { element: 'icon' }, async ($, e, next) => {
+    if (e.data === 'toggle') {
+      await update($, isUnfolded, open => !open)
+    } else {
+      await update($, hasIcon, () => true)
+    }
+    return next(e)
   })
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
@@ -139,19 +172,38 @@ export const register: Register = on => {
     const points = await read($, score)
     const marks = [grade(points), points.streak > 1 ? `${points.streak} in a row` : ''].filter(Boolean).join(' · ')
 
-    if (!(await read($, isOpen))) {
+    if (isDesktop && !(await read($, isUnfolded))) {
+      if (await read($, hasIcon)) {
+        return next(e)
+      }
+      const unfold = async () => {
+        await update($, isUnfolded, () => true)
+        if (quiz) {
+          await focusField()
+        }
+      }
+      return (
+        <Button key="unfold" plain label="Open the English teacher" onPress={unfold}>
+          {pill(['English', grade(points)].filter(Boolean).join(' · '))}
+        </Button>
+      )
+    }
+
+    // Unfolded, the desktop app has nothing to click before a lesson: it shows at once.
+    if (!(await read($, isOpen)) && (quiz || !isDesktop)) {
       if (isDesktop) {
         return (
           <Box gap="sm" alignItems="center" flexWrap="wrap">
             <Button key="open" plain onPress={() => setOpen(true)}>
               <Box gap="sm" alignItems="center">
                 {badge}
-                {quiz ? question : <Text weight="semibold">{now.title}</Text>}
+                {question}
               </Box>
             </Button>
             {field}
             <Button key="mode" label={shown} dimColor onPress={pickMode} />
             <Text size="caption" dimColor>{marks}</Text>
+            <Button key="fold" label="Hide" dimColor onPress={() => update($, isUnfolded, () => false)} />
           </Box>
         )
       }
@@ -173,17 +225,21 @@ export const register: Register = on => {
       )
     }
 
+    const fold = async () => {
+      await setOpen(false)
+      await update($, isUnfolded, () => false)
+    }
     const close = async () => {
       if (quiz) {
         await advance($) // its answer was on screen: asking it again would be a free point
       }
-      await setOpen(false)
+      await fold()
     }
     const gotIt = async () => {
       const ids = await learned($)
       await $.store.set(LEARNED, [...new Set([...ids, now.id])])
       await advance($)
-      await setOpen(false)
+      await fold()
     }
     const another = async () => {
       await advance($)
