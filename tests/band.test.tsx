@@ -1,6 +1,6 @@
 import { expect, mock, test } from 'claude-code/testing'
 
-import { cloze, isRight, lessons, parseLearner, pick } from '../hooks/lessons'
+import { NO_SCORE, addAnswer, cloze, grade, isRight, lessons, parseLearner, pick } from '../hooks/lessons'
 
 const BAND = {
   plugin: 'flow-english-teacher',
@@ -108,4 +108,13 @@ test('contractions, case and punctuation are forgiven, another word is not', () 
   expect(isRight(' Figure  out. ', 'figure out')).toBe(true)
   expect(isRight('play devil’s advocate', "play devil's advocate")).toBe(true)
   expect(isRight('figured out', 'figure out')).toBe(false)
+})
+
+test('the grade covers the last 10 answers, the streak stops at a mistake', () => {
+  let score = NO_SCORE
+  expect(grade(score)).toBe('')
+  for (const right of [false, false, ...Array(9).fill(true)]) score = addAnswer(score, right)
+  expect(grade(score)).toBe('9/10')
+  expect(score.streak).toBe(9)
+  expect(addAnswer(score, false).streak).toBe(0)
 })

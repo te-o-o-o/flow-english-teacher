@@ -185,6 +185,19 @@ export function isRight(typed: string, answer: string): boolean {
   return plain(typed) === plain(answer)
 }
 
+export type Score = { last: boolean[]; streak: number }
+
+export const NO_SCORE: Score = { last: [], streak: 0 }
+
+// Only the last 10 count: the grade follows progress instead of old mistakes.
+export function addAnswer(score: Score, right: boolean): Score {
+  return { last: [...score.last, right].slice(-10), streak: right ? score.streak + 1 : 0 }
+}
+
+export function grade({ last }: Score): string {
+  return last.length === 0 ? '' : `${last.filter(Boolean).length}/${last.length}`
+}
+
 export type Learner = { level: string; recurring: string[] }
 
 // Reads what `flow-english-teacher` prints with no argument (summary, in main.go).

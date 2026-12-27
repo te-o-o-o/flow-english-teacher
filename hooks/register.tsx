@@ -1,8 +1,8 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import { MODES, cloze, isRight, lessons, parseLearner, pick } from './lessons'
-import type { Kind, Mode } from './lessons'
+import { MODES, NO_SCORE, addAnswer, cloze, grade, isRight, lessons, parseLearner, pick } from './lessons'
+import type { Kind, Mode, Score } from './lessons'
 
 // One line above the prompt, a lesson's title or a sentence to complete; a click
 // opens the lesson. A quiz has its field on the line. The button at its right picks mix, lesson or quiz.
@@ -10,6 +10,7 @@ import type { Kind, Mode } from './lessons'
 const lesson = atom({ plugin: 'flow-english-teacher', key: 'lesson' } as const, null)
 const isQuiz = atom({ plugin: 'flow-english-teacher', key: 'isQuiz' } as const, false)
 const isOpen = atom({ plugin: 'flow-english-teacher', key: 'isOpen' } as const, false)
+const score = atom({ plugin: 'flow-english-teacher', key: 'score' } as const, NO_SCORE)
 const typed = atom({ plugin: 'flow-english-teacher', key: 'typed' } as const, null)
 const mode = atom({ plugin: 'flow-english-teacher', key: 'mode' } as const, 'mix')
 const seen = atom({ plugin: 'flow-english-teacher', key: 'seen' } as const, [])
@@ -17,6 +18,7 @@ const seen = atom({ plugin: 'flow-english-teacher', key: 'seen' } as const, [])
 // In $.store, kept across sessions.
 const LEARNED = 'learned' // lessons marked "Got it"
 const MODE = 'mode'
+const SCORE = 'score'
 
 // Theme keys, not raw colours: they stay readable on a light terminal.
 const COLORS: Record<Kind, string> = {
@@ -42,6 +44,11 @@ async function learned($: EngineInterface): Promise<string[]> {
   return Array.isArray(value) ? value.map(String) : []
 }
 
+async function storedScore($: EngineInterface): Promise<Score> {
+  const value = (await $.store.get(SCORE)) as Partial<Score> | null | undefined
+  return Array.isArray(value?.last) && typeof value.streak === 'number' ? { last: value.last.map(Boolean), streak: value.streak } : NO_SCORE
+}
+
 const asQuiz = (m: Mode) => m === 'quiz' || (m === 'mix' && Math.random() < 0.5)
 
 async function advance($: EngineInterface) {
@@ -62,6 +69,8 @@ export const register: Register = on => {
     const started = await next(e)
     const kept = await $.store.get(MODE)
     await update($, mode, () => MODES.find(m => m === kept) ?? 'mix')
+    const points = await storedScore($)
+    await update($, score, () => points)
     await advance($)
     return started
   })
@@ -81,9 +90,18 @@ export const register: Register = on => {
     const given = await read($, typed)
     const setOpen = (open: boolean) => update($, isOpen, () => open)
     const check = async (text: string) => {
-      await update($, typed, () => text.trim())
+      const said = text.trim()
+      if (said !== '') {
+        // From the store: another session may have added answers.
+        const points = addAnswer(await storedScore($), isRight(said, answer))
+        await $.store.set(SCORE, points)
+        await update($, score, () => points)
+      }
+      await update($, typed, () => said)
       await setOpen(true)
     }
+    // The person just pressed a button in the band: hand the keys to the field.
+    const focusField = () => $.ui.focus({ requestId: e.requestId, key: 'answer' }).catch(() => {})
 
     const pickMode = async () => {
       const to = MODES[(MODES.indexOf(shown) + 1) % MODES.length] ?? 'mix'
@@ -100,11 +118,12 @@ export const register: Register = on => {
     const strong = isDesktop ? 'text' : color
     const tint = TINTS[now.kind]
     // The round border is what rounds the fill. An SVG pill put the row out of line.
-    const badge = (
+    const pill = (text: string) => (
       <Box borderStyle="round" borderColor={`${tint}00`} backgroundColor={`${tint}55`} paddingX="sm" paddingY={0}>
-        <Text size="caption" weight="medium">{now.kind}</Text>
+        <Text size="caption" weight="medium">{text}</Text>
       </Box>
     )
+    const badge = pill(now.kind)
     const question = (
       <Text>
         {before}
@@ -116,6 +135,9 @@ export const register: Register = on => {
     const field = quiz && (
       <Input key="answer" placeholder="→ type your answer" submitLabel="check" onSubmit={check} />
     )
+
+    const points = await read($, score)
+    const marks = [grade(points), points.streak > 1 ? `${points.streak} in a row` : ''].filter(Boolean).join(' · ')
 
     if (!(await read($, isOpen))) {
       if (isDesktop) {
@@ -129,6 +151,7 @@ export const register: Register = on => {
             </Button>
             {field}
             <Button key="mode" label={shown} dimColor onPress={pickMode} />
+            <Text size="caption" dimColor>{marks}</Text>
           </Box>
         )
       }
@@ -145,10 +168,17 @@ export const register: Register = on => {
           </Button>
           {field}
           <Button key="mode" label={shown} dimColor onPress={pickMode} />
+          <Text dimColor>{grade(points)}</Text>
         </Box>
       )
     }
 
+    const close = async () => {
+      if (quiz) {
+        await advance($) // its answer was on screen: asking it again would be a free point
+      }
+      await setOpen(false)
+    }
     const gotIt = async () => {
       const ids = await learned($)
       await $.store.set(LEARNED, [...new Set([...ids, now.id])])
@@ -159,8 +189,7 @@ export const register: Register = on => {
       await advance($)
       if (await read($, isQuiz)) {
         await setOpen(false) // or its answer would show
-        // The person just pressed Next in the band: hand the keys to the new field.
-        await $.ui.focus({ requestId: e.requestId, key: 'answer' }).catch(() => {})
+        await focusField()
       }
     }
     // On the sentence's own row: a short band scrolls, and would hide a row above.
@@ -181,7 +210,7 @@ export const register: Register = on => {
       <Box gap="sm">
         <Button key="got-it" label="Got it" hotkey="g" variant="primary" onPress={gotIt} />
         <Button key="next" label="Next" hotkey="n" onPress={another} />
-        <Button key="close" label="Close" hotkey="c" role="dismiss" onPress={() => setOpen(false)} />
+        <Button key="close" label="Close" hotkey="c" role="dismiss" onPress={close} />
         <Button key="mode" label={shown} hotkey="m" dimColor onPress={pickMode} />
       </Box>
     )
@@ -193,6 +222,7 @@ export const register: Register = on => {
             {badge}
             <Text size="caption" dimColor>{now.level}</Text>
             {verdict}
+            {verdict && <Text size="caption" dimColor>{marks}</Text>}
           </Box>
           <Text size="title" weight="semibold">{now.title}</Text>
           <Text>{now.meaning}</Text>
@@ -211,7 +241,7 @@ export const register: Register = on => {
         <Text>
           <Text color={color}>● </Text>
           <Text color={color} bold>{now.title}</Text>
-          <Text dimColor>  {now.kind} · {now.level}</Text>
+          <Text dimColor>  {now.kind} · {now.level}{verdict && ` · ${marks}`}</Text>
         </Text>
         <Text>{now.meaning}</Text>
         <Text>

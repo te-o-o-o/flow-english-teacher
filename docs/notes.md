@@ -9,6 +9,7 @@
 - The quiz field sits on the line itself: Claude Code gives the keyboard to a field the person clicks, not to one drawn after a button press, and the keys would go to the prompt.
 - A quiz knows one answer. Another correct word is marked wrong, so the card shows the expected one rather than explaining the mistake.
 - In the desktop app, a Box gets rounded corners from `borderStyle="round"`: not documented, seen in version 20.3155.1. An SVG label put the row out of line.
+- The grade covers the last 10 answers, so it follows progress. A quiz whose answer was shown is replaced on Close: asking it again would be a free point.
 - "Got it" is kept by Claude Code's plugin store, not in the log.
 
 ## Verified
