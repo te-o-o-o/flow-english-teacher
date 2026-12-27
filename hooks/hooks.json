@@ -1,0 +1,7 @@
+{
+  "hooks": {
+    "SessionStart": [{ "hooks": [{ "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/flow-english-teacher\" start", "timeout": 5 }] }],
+    "Stop": [{ "hooks": [{ "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/flow-english-teacher\" stop", "timeout": 5 }] }]
+  },
+  "modules": ["./register.tsx"]
+}

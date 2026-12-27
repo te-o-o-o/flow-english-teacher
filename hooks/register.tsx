@@ -1,0 +1,157 @@
+import { atom, read, update } from 'claude-code'
+import type { EngineInterface, Register } from 'claude-code'
+
+import { MODES, cloze, isRight, lessons, parseLearner, pick } from './lessons'
+import type { Kind, Mode } from './lessons'
+
+// One line above the prompt, a lesson's title or a sentence to complete; a click
+// opens the lesson. A quiz has its field on the line. The button at its right picks mix, lesson or quiz.
+
+const lesson = atom({ plugin: 'flow-english-teacher', key: 'lesson' } as const, null)
+const isQuiz = atom({ plugin: 'flow-english-teacher', key: 'isQuiz' } as const, false)
+const isOpen = atom({ plugin: 'flow-english-teacher', key: 'isOpen' } as const, false)
+const typed = atom({ plugin: 'flow-english-teacher', key: 'typed' } as const, null)
+const mode = atom({ plugin: 'flow-english-teacher', key: 'mode' } as const, 'mix')
+const seen = atom({ plugin: 'flow-english-teacher', key: 'seen' } as const, [])
+
+// In $.store, kept across sessions.
+const LEARNED = 'learned' // lessons marked "Got it"
+const MODE = 'mode'
+
+// Theme keys, not raw colours: they stay readable on a light terminal.
+const COLORS: Record<Kind, string> = {
+  'phrasal verb': 'success',
+  tense: 'suggestion',
+  'irregular verb': 'permission',
+  expression: 'warning',
+  construction: 'merged',
+}
+
+async function learned($: EngineInterface): Promise<string[]> {
+  const value = await $.store.get(LEARNED)
+  return Array.isArray(value) ? value.map(String) : []
+}
+
+const asQuiz = (m: Mode) => m === 'quiz' || (m === 'mix' && Math.random() < 0.5)
+
+async function advance($: EngineInterface) {
+  // Without the binary (not built yet), lessons still show, at the default level.
+  const run = await $.process.run([`${$.plugin.root}/flow-english-teacher`], { timeoutMs: 2000 }).catch(() => null)
+  const next = pick(parseLearner(run?.stdout ?? ''), await learned($), await read($, seen))
+  const quiz = asQuiz(await read($, mode))
+  await update($, isQuiz, () => quiz)
+  await update($, typed, () => null)
+  await update($, lesson, () => next?.id ?? null)
+  if (next !== null) {
+    await update($, seen, ids => [...ids.filter(id => id !== next.id), next.id])
+  }
+}
+
+export const register: Register = on => {
+  on('session.start', async ($, e, next) => {
+    const started = await next(e)
+    const kept = await $.store.get(MODE)
+    await update($, mode, () => MODES.find(m => m === kept) ?? 'mix')
+    await advance($)
+    return started
+  })
+
+  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    const id = await read($, lesson)
+    const now = lessons.find(l => l.id === id)
+    if (e.props.hasSurvey || now === undefined) {
+      return next(e)
+    }
+
+    const { Box, Button, Input, Text } = $.ui.resolve(e)
+    const color = COLORS[now.kind]
+    const { before, answer, hint, after } = cloze(now.example)
+    const quiz = await read($, isQuiz)
+    const shown = await read($, mode)
+    const given = await read($, typed)
+    const setOpen = (open: boolean) => update($, isOpen, () => open)
+    const check = async (text: string) => {
+      await update($, typed, () => text.trim())
+      await setOpen(true)
+    }
+
+    const pickMode = async () => {
+      const to = MODES[(MODES.indexOf(shown) + 1) % MODES.length] ?? 'mix'
+      await $.store.set(MODE, to)
+      await update($, mode, () => to)
+      if (to !== 'mix') {
+        await update($, isQuiz, () => to === 'quiz') // the line follows at once
+      }
+    }
+
+    if (!(await read($, isOpen))) {
+      return (
+        <Box gap="sm" flexWrap="wrap">
+          <Button key="open" plain onPress={() => setOpen(true)}>
+            <Text color={color}>● </Text>
+            {quiz ? (
+              <Text>
+                {before}
+                <Text color={color} bold>______</Text>
+                <Text dimColor> ({hint})</Text>
+                {after}
+              </Text>
+            ) : (
+              <Text>
+                <Text color={color} bold>{now.title}</Text>
+                <Text dimColor>  {now.kind}</Text>
+              </Text>
+            )}
+          </Button>
+          {quiz && <Input key="answer" placeholder="→ type your answer" submitLabel="check" onSubmit={check} />}
+          <Button key="mode" label={shown} dimColor onPress={pickMode} />
+        </Box>
+      )
+    }
+
+    const gotIt = async () => {
+      const ids = await learned($)
+      await $.store.set(LEARNED, [...new Set([...ids, now.id])])
+      await advance($)
+      await setOpen(false)
+    }
+    const another = async () => {
+      await advance($)
+      if (await read($, isQuiz)) {
+        await setOpen(false) // or its answer would show
+        // The person just pressed Next in the band: hand the keys to the new field.
+        await $.ui.focus({ requestId: e.requestId, key: 'answer' }).catch(() => {})
+      }
+    }
+    // On the sentence's own row: a short band scrolls, and would hide a row above.
+    const verdict = !quiz || !given ? null : isRight(given, answer) ? (
+      <Text color="success" bold>✓ Correct! </Text>
+    ) : (
+      <Text color="error">✗ {given} </Text>
+    )
+
+    return (
+      <Box flexDirection="column">
+        <Text>
+          <Text color={color}>● </Text>
+          <Text color={color} bold>{now.title}</Text>
+          <Text dimColor>  {now.kind} · {now.level}</Text>
+        </Text>
+        <Text>{now.meaning}</Text>
+        <Text>
+          {verdict}
+          “{before}
+          <Text color={color} bold>{answer}</Text>
+          {after}”
+        </Text>
+        <Text dimColor>{now.tip}</Text>
+        <Box gap="sm">
+          <Button key="got-it" label="Got it" hotkey="g" variant="primary" onPress={gotIt} />
+          <Button key="next" label="Next" hotkey="n" onPress={another} />
+          <Button key="close" label="Close" hotkey="c" role="dismiss" onPress={() => setOpen(false)} />
+          <Button key="mode" label={shown} hotkey="m" dimColor onPress={pickMode} />
+        </Box>
+      </Box>
+    )
+  })
+}
