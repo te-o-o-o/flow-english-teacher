@@ -1,0 +1,45 @@
+<h1 align="center">flow-english-teacher</h1>
+<p align="center">Write French or English to Claude. Only your English gets corrected. Your French is your problem.</p>
+<p align="center"><sub>v0.1.0 · Go · Claude Code plugin · MIT</sub></p>
+<p align="center"><a href="#features">Features</a> · <a href="#install">Install</a> · <a href="#usage">Usage</a> · <a href="#development">Development</a></p>
+
+## Features
+
+- **Knows when to correct**: English sentences only, never French, code or pasted text.
+- **Work first**: Claude does the task, then adds a short footer.
+- **Follows your level**: from one basic fix explained in French (A2) to nuance explained in English (C1). It moves one step at most every 10 English messages.
+- **Remembers your habits**: mistakes you repeat take priority.
+- **A small lesson above the prompt**: click it for a tense, an irregular verb, a phrasal verb, a construction or an expression, with an example. 128 of them, all stored in the plugin: no network, no tokens, picked from your repeated mistakes, then your level.
+- **Private log**: levels and mistake types are saved on your disk, never your sentences.
+
+## Install
+
+No release yet. From source, with Go 1.23+:
+
+```sh
+go build -o flow-english-teacher .
+claude --plugin-dir "$PWD"
+```
+
+## Usage
+
+Write to Claude as usual. Say "stop correcting me" to pause it for the session.
+
+The line shows either the lesson's title or a sentence to complete. The button at its right picks which: `mix` (both, at random), `lesson` or `quiz`. Your choice is kept.
+
+For a quiz, click `→ type your answer`, type it and press Enter: capitals, punctuation and contractions do not matter. Clicking the sentence gives up and shows the answer.
+
+Click the line to open the lesson: **Got it** never shows it again, **Next** picks another, **Close** folds it. From the keyboard: `ctrl+x` `tab`, then `g`, `n`, `c`, or `m` for the mode once it is open.
+
+`./flow-english-teacher` prints your level and recurring mistakes. The log is `flow-english-teacher/log.jsonl` in your user config folder (`~/Library/Application Support` on macOS); set `FLOW_ENGLISH_TEACHER_DIR` to move it, delete it to start over.
+
+## Development
+
+```sh
+go vet ./... && go test ./...
+claude plugin validate . && claude plugin test .
+```
+
+## License
+
+[MIT](LICENSE)

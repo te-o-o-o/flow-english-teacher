@@ -1,0 +1,16 @@
+# Notes
+
+- The language is detected by Claude, not by code: mixed messages defeat simple detectors.
+- The Stop hook reads the footer from Claude's reply, so logging needs no tool call or permission prompt.
+- The level is recomputed from the log each session. It is Claude's estimate, not an exam result.
+- The level given to Claude is refreshed at session start only, not mid-session.
+
+- Lessons are written by hand, not generated: a click is instant, costs no tokens and cannot invent a rule.
+- The quiz field sits on the line itself: Claude Code gives the keyboard to a field the person clicks, not to one drawn after a button press, and the keys would go to the prompt.
+- A quiz knows one answer. Another correct word is marked wrong, so the card shows the expected one rather than explaining the mistake.
+- "Got it" is kept by Claude Code's plugin store, not in the log.
+
+## Verified
+
+- macOS (arm64), Claude Code 2.1.358: tests, and real sessions in French, English and mixed, and the lesson band and its mode button used with the mouse in a simulated terminal.
+- Linux, Windows: not run.
