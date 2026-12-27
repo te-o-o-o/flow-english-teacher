@@ -1,0 +1,12 @@
+{
+  "name": "flow-english-teacher",
+  "description": "An English coach for French-speaking developers, inside Claude Code.",
+  "owner": { "name": "te-o-o-o" },
+  "plugins": [
+    {
+      "name": "flow-english-teacher",
+      "source": "./",
+      "description": "Write French or English to Claude: only your English gets corrected, at your level, with a small lesson above the prompt."
+    }
+  ]
+}
