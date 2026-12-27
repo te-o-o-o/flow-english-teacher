@@ -8,9 +8,11 @@
 - Lessons are written by hand, not generated: a click is instant, costs no tokens and cannot invent a rule.
 - The quiz field sits on the line itself: Claude Code gives the keyboard to a field the person clicks, not to one drawn after a button press, and the keys would go to the prompt.
 - A quiz knows one answer. Another correct word is marked wrong, so the card shows the expected one rather than explaining the mistake.
+- A Box has no rounded fill in the desktop app, so its label is an SVG.
 - "Got it" is kept by Claude Code's plugin store, not in the log.
 
 ## Verified
 
 - macOS (arm64), Claude Code 2.1.358: tests, and real sessions in French, English and mixed, and the lesson band and its mode button used with the mouse in a simulated terminal.
-- Linux, Windows: not run.
+- macOS, Claude Desktop 20.3155.1, Code tab, local session, dark theme: the band, by hand. Light theme: not seen.
+- Linux, Windows: the Go tests pass in CI; the band has not run there.

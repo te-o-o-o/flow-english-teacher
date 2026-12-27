@@ -6,7 +6,8 @@
 | `main.go` | hooks (`start`, `stop`), level, log | never stores the user's sentences |
 | `hooks/hooks.json` | wires the hooks and the band | |
 | `hooks/lessons.ts` | the lessons, and which comes next | French up to B1, English after |
-| `hooks/register.tsx` | the band above the prompt | thin: no choice of lesson here |
+| `hooks/register.tsx` | the band above the prompt | thin: no choice of lesson here; the desktop app has its own layout |
+| `hooks/pill.ts` | the desktop app's coloured label | muted colours, one for dark and one for light |
 
 Commands: `go vet ./... && go test ./...`, `claude plugin validate . && claude plugin test .`, `go build -o flow-english-teacher .`, `claude --plugin-dir "$PWD"`.
 

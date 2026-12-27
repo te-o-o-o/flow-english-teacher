@@ -3,6 +3,7 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import { MODES, cloze, isRight, lessons, parseLearner, pick } from './lessons'
 import type { Kind, Mode } from './lessons'
+import { pill, tint } from './pill'
 
 // One line above the prompt, a lesson's title or a sentence to complete; a click
 // opens the lesson. A quiz has its field on the line. The button at its right picks mix, lesson or quiz.
@@ -84,26 +85,51 @@ export const register: Register = on => {
       }
     }
 
+    // Real type sizes where the surface has them; the terminal keeps its one line.
+    // There, colour stays on the pill and the bar: the words are only bolder.
+    const isDesktop = e.surface === 'desktop'
+    const strong = isDesktop ? 'text' : color
+    const Svg = e.surface === 'desktop' ? $.ui.resolve(e).Svg : null
+    const badge = Svg && <Svg source={pill(now.kind)} alt={now.kind} />
+    const question = (
+      <Text>
+        {before}
+        <Text color={strong} bold>______</Text>
+        <Text dimColor> ({hint})</Text>
+        {after}
+      </Text>
+    )
+    const field = quiz && (
+      <Input key="answer" placeholder="→ type your answer" submitLabel="check" onSubmit={check} />
+    )
+
     if (!(await read($, isOpen))) {
+      if (isDesktop) {
+        return (
+          <Box gap="sm" alignItems="center" flexWrap="wrap">
+            <Button key="open" plain onPress={() => setOpen(true)}>
+              <Box gap="sm" alignItems="center">
+                {badge}
+                {quiz ? question : <Text weight="semibold">{now.title}</Text>}
+              </Box>
+            </Button>
+            {field}
+            <Button key="mode" label={shown} dimColor onPress={pickMode} />
+          </Box>
+        )
+      }
       return (
         <Box gap="sm" flexWrap="wrap">
           <Button key="open" plain onPress={() => setOpen(true)}>
             <Text color={color}>● </Text>
-            {quiz ? (
-              <Text>
-                {before}
-                <Text color={color} bold>______</Text>
-                <Text dimColor> ({hint})</Text>
-                {after}
-              </Text>
-            ) : (
+            {quiz ? question : (
               <Text>
                 <Text color={color} bold>{now.title}</Text>
                 <Text dimColor>  {now.kind}</Text>
               </Text>
             )}
           </Button>
-          {quiz && <Input key="answer" placeholder="→ type your answer" submitLabel="check" onSubmit={check} />}
+          {field}
           <Button key="mode" label={shown} dimColor onPress={pickMode} />
         </Box>
       )
@@ -125,10 +151,46 @@ export const register: Register = on => {
     }
     // On the sentence's own row: a short band scrolls, and would hide a row above.
     const verdict = !quiz || !given ? null : isRight(given, answer) ? (
-      <Text color="success" bold>✓ Correct! </Text>
+      <Text color={isDesktop ? '#7fa886' : 'success'} bold>✓ Correct! </Text>
     ) : (
-      <Text color="error">✗ {given} </Text>
+      <Text color={isDesktop ? '#c08a86' : 'error'}>✗ {given} </Text>
     )
+
+    const example = (
+      <Text>
+        “{before}
+        <Text color={strong} bold>{answer}</Text>
+        {after}”
+      </Text>
+    )
+    const actions = (
+      <Box gap="sm">
+        <Button key="got-it" label="Got it" hotkey="g" variant="primary" onPress={gotIt} />
+        <Button key="next" label="Next" hotkey="n" onPress={another} />
+        <Button key="close" label="Close" hotkey="c" role="dismiss" onPress={() => setOpen(false)} />
+        <Button key="mode" label={shown} hotkey="m" dimColor onPress={pickMode} />
+      </Box>
+    )
+
+    if (isDesktop) {
+      return (
+        <Box flexDirection="column" gap="sm" padding="sm">
+          <Box gap="sm" alignItems="center">
+            {badge}
+            <Text size="caption" dimColor>{now.level}</Text>
+            {verdict}
+          </Box>
+          <Text size="title" weight="semibold">{now.title}</Text>
+          <Text>{now.meaning}</Text>
+          <Box gap="sm">
+            <Box width={0.3} backgroundColor={tint(now.kind)} />
+            <Text size="heading">{example}</Text>
+          </Box>
+          <Text size="footnote" dimColor>{now.tip}</Text>
+          <Box justifyContent="flex-end">{actions}</Box>
+        </Box>
+      )
+    }
 
     return (
       <Box flexDirection="column">
@@ -140,17 +202,10 @@ export const register: Register = on => {
         <Text>{now.meaning}</Text>
         <Text>
           {verdict}
-          “{before}
-          <Text color={color} bold>{answer}</Text>
-          {after}”
+          {example}
         </Text>
         <Text dimColor>{now.tip}</Text>
-        <Box gap="sm">
-          <Button key="got-it" label="Got it" hotkey="g" variant="primary" onPress={gotIt} />
-          <Button key="next" label="Next" hotkey="n" onPress={another} />
-          <Button key="close" label="Close" hotkey="c" role="dismiss" onPress={() => setOpen(false)} />
-          <Button key="mode" label={shown} hotkey="m" dimColor onPress={pickMode} />
-        </Box>
+        {actions}
       </Box>
     )
   })
