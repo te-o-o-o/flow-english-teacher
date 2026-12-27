@@ -3,7 +3,6 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import { MODES, cloze, isRight, lessons, parseLearner, pick } from './lessons'
 import type { Kind, Mode } from './lessons'
-import { pill, tint } from './pill'
 
 // One line above the prompt, a lesson's title or a sentence to complete; a click
 // opens the lesson. A quiz has its field on the line. The button at its right picks mix, lesson or quiz.
@@ -26,6 +25,16 @@ const COLORS: Record<Kind, string> = {
   'irregular verb': 'permission',
   expression: 'warning',
   construction: 'merged',
+}
+
+// The desktop app around the band is grey, so there the kind gets a muted colour. It
+// cannot know the theme: the colour is only a see-through fill, under the app's own text.
+const TINTS: Record<Kind, string> = {
+  'phrasal verb': '#6f9169',
+  'irregular verb': '#7e87b8',
+  tense: '#5f8ca3',
+  expression: '#a08350',
+  construction: '#9c7aa5',
 }
 
 async function learned($: EngineInterface): Promise<string[]> {
@@ -89,8 +98,13 @@ export const register: Register = on => {
     // There, colour stays on the pill and the bar: the words are only bolder.
     const isDesktop = e.surface === 'desktop'
     const strong = isDesktop ? 'text' : color
-    const Svg = e.surface === 'desktop' ? $.ui.resolve(e).Svg : null
-    const badge = Svg && <Svg source={pill(now.kind)} alt={now.kind} />
+    const tint = TINTS[now.kind]
+    // The round border is what rounds the fill. An SVG pill put the row out of line.
+    const badge = (
+      <Box borderStyle="round" borderColor={`${tint}00`} backgroundColor={`${tint}55`} paddingX="sm" paddingY={0}>
+        <Text size="caption" weight="medium">{now.kind}</Text>
+      </Box>
+    )
     const question = (
       <Text>
         {before}
@@ -183,7 +197,7 @@ export const register: Register = on => {
           <Text size="title" weight="semibold">{now.title}</Text>
           <Text>{now.meaning}</Text>
           <Box gap="sm">
-            <Box width={0.3} backgroundColor={tint(now.kind)} />
+            <Box width={0.3} backgroundColor={tint} />
             <Text size="heading">{example}</Text>
           </Box>
           <Text size="footnote" dimColor>{now.tip}</Text>
