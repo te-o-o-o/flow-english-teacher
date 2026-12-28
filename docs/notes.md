@@ -17,6 +17,7 @@
 - In the desktop app a field is drawn without a button when it has no `submitLabel`, so it can sit inside a sentence.
 - A pixel fox was tried in the terminal, 12 then 8 columns wide: too big and too coarse, since a character is two pixels at best. So there it is a real picture, two columns wide, in terminals that show them (kitty, Ghostty, iTerm2 in fullscreen), swapped to blink. Claude Code 2.1.358 does not know herdr's name (`libghostty`) and draws the dot there, unless `CLAUDE_CODE_FORCE_TERMINAL_IMAGES=1` (anthropics/claude-code#101306). Checked with herdr 0.9.5.
 - Lessons from the conversation are written by Haiku. Searching the messages for the words of our own lessons was free, but matched 1 message in 73: people mostly write in their own language. One request is about 1,100 tokens in and 700 out.
+- The desktop app runs Claude Code through the SDK: `session.start` says `isInteractive: false` and no surface, as for `claude -p`. What needs a person waits for the icon to say it shows.
 - "Got it" is kept by Claude Code's plugin store, not in the log.
 
 ## Verified

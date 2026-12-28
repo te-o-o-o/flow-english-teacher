@@ -79,8 +79,12 @@ async function summary($: EngineInterface): Promise<string> {
 }
 
 // Once per language, and only what is missing: a request that fails is made again next session.
-async function translate($: EngineInterface, language: string, kept: Record<string, Words>) {
-  let done = kept
+async function translate($: EngineInterface) {
+  const language = parseLanguage(await summary($))
+  let done = await read($, words)
+  if (byHand(language) !== undefined || missing(done).length === 0) {
+    return
+  }
   $.ui.toast(`Translating the English lessons for you (${language}), once. It takes a minute.`)
   await Promise.all(
     missing(done).map(async batch => {
@@ -182,7 +186,7 @@ async function advance($: EngineInterface) {
 }
 
 export const register: Register = (on, options) => {
-  let isLive = false
+  let isTerminal = false // the desktop app is not "interactive": there, the icon tells that someone is looking
   let said = ''
   let quiet = 0
 
@@ -201,7 +205,7 @@ export const register: Register = (on, options) => {
     const [text, answer] = [said, e.answer]
     said = ''
     quiet -= 1
-    if (isLive && options.topics !== false && e.reason === 'answer' && quiet < 0 && text.trim().split(/\s+/).length > 4 && (await read($, waiting)) === null) {
+    if ((isTerminal || (await read($, hasIcon))) && options.topics !== false && e.reason === 'answer' && quiet < 0 && text.trim().split(/\s+/).length > 4 && (await read($, waiting)) === null) {
       void listen($, text, answer).then(isNew => { if (isNew) quiet = QUIET }).catch(() => {})
     }
     return done
@@ -209,7 +213,7 @@ export const register: Register = (on, options) => {
 
   on('session.start', async ($, e, next) => {
     const started = await next(e)
-    isLive = e.isInteractive
+    isTerminal = e.isInteractive
     const heard = await storedTalk($)
     await update($, talk, () => heard)
     const kept = await $.store.get(MODE)
@@ -225,8 +229,8 @@ export const register: Register = (on, options) => {
     if (e.surface === 'terminal' && e.isInteractive) {
       void play($).catch(() => {})
     }
-    if (byHand(language) === undefined && missing(ready).length > 0 && e.isInteractive) {
-      $.clock.after(1, () => void translate($, language, ready).catch(() => {})) // the session does not wait for it
+    if (e.isInteractive) {
+      $.clock.after(1, () => void translate($).catch(() => {})) // the session does not wait for it
     }
     return started
   })
@@ -259,6 +263,9 @@ export const register: Register = (on, options) => {
       }
     } else {
       const still = (e.data as { isStill?: unknown } | null)?.isStill === true
+      if (!(await read($, hasIcon))) {
+        $.clock.after(1, () => void translate($).catch(() => {}))
+      }
       await update($, hasIcon, () => true)
       await update($, isStill, () => still)
     }

@@ -22,6 +22,9 @@ const BAND = {
   },
 } as const
 
+// As the desktop app starts one: through the SDK, which is not "interactive" and draws nothing yet.
+const DESKTOP = { cwd: '/', surface: null, isInteractive: false } as const
+
 const B1 = 'Current level: B1\nRecurring mistakes: articles, gerund-infinitive\nEnglish messages so far: 12\n'
 
 // The lesson whose sentence the desktop app asks: its hint is in the field, the words around it.
@@ -134,7 +137,7 @@ test('the desktop app starts with a pill, unfolds on a click, and keeps the scor
   mock.store(on)
   on('process.run', () => ({ value: { exitCode: 0, stdout: B1, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
-  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await $.session.start(DESKTOP)
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   const pill = async () => (await ui.find({ type: 'Text', text: /^English/ }))?.text
 
@@ -181,7 +184,7 @@ test('once its icon shows, the desktop app keeps the band empty until a click', 
   mock.store(on)
   on('process.run', () => ({ value: { exitCode: 0, stdout: B1, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
-  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await $.session.start(DESKTOP)
   const band = await $.ui.mount({ ...BAND, surface: 'desktop' })
   expect(await band.find({ key: 'unfold' })).toBeDefined() // no icon yet: the pill stands in
 
@@ -272,11 +275,35 @@ test('another language is translated once, then kept', async ($, on) => {
   }
 })
 
+test('the desktop app translates too, once its fox shows', async ($, on) => {
+  mock.store(on)
+  const clock = mock.clock(on)
+  let calls = 0
+  on('process.run', () => ({ value: { exitCode: 0, stdout: 'Own language: vi-VN\n', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('ui.toast', () => ({ value: undefined }))
+  on('model.complete', () => {
+    calls++
+    return { value: { isAnswered: true, text: '{}', usage: { input_tokens: 1, output_tokens: 1, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } } }
+  })
+  await $.session.start(DESKTOP)
+  await clock.advance(10)
+  expect(calls).toBe(0) // `claude -p` starts the same way, and nobody would read it
+  await $.ui.mount({
+    plugin: BAND.plugin,
+    component: 'BesidePrompt',
+    surface: 'desktop',
+    props: { maxColumns: 6, floatRows: 10, floatColumns: 112, isWorking: false, view: {} },
+  })
+  for (let i = 0; i < 5; i++) await clock.advance(10)
+  expect(calls).toBe(4)
+})
+
 test('the fox moves by default, and can be calmed where less motion is asked for', async ($, on) => {
   mock.store(on)
   on('process.run', () => ({ value: { exitCode: 0, stdout: B1, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
-  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await $.session.start(DESKTOP)
   const band = await $.ui.mount({ ...BAND, surface: 'desktop' })
   const icon = await $.ui.mount({
     plugin: BAND.plugin,
@@ -304,7 +331,7 @@ test('the fox moves by default, and can be calmed where less motion is asked for
   await icon.advance(210)
   expect(await seen()).toBe(1)
 
-  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await $.session.start(DESKTOP)
   expect((await band.find({ key: 'fox' }))?.text).toMatch(/Wake/) // kept
   await band.press({ key: 'fox' })
   expect((await seen()) > 1).toBe(true)
@@ -363,7 +390,7 @@ test('the fox calls when the conversation gives a lesson, and shows it on a clic
     asked++
     return { value: { isAnswered: true, text: JSON.stringify(TALK), usage: { input_tokens: 1, output_tokens: 1, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } } }
   })
-  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await $.session.start(DESKTOP)
   const band = await $.ui.mount({ ...BAND, surface: 'desktop' })
   const icon = await $.ui.mount({
     plugin: BAND.plugin,
