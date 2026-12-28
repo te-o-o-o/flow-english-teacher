@@ -34,7 +34,7 @@ In the terminal, a tiny fox opens the line. It blinks, and reacts to your answer
 
 In the desktop app, you write in the gap of the sentence, and the fox reviews your answer. **Show me** gives up, **I know this one** never shows it again.
 
-In the terminal, for a quiz, click `→ type your answer`, type it and press Enter: capitals, punctuation and contractions do not matter. Clicking the sentence gives up and shows the answer. Your grade covers your last 10 answers; giving up does not count.
+In the terminal, for a quiz, click `→ type your answer`, type it and press Enter: capitals, punctuation and contractions do not matter. Common synonyms count too, but not the hint itself. Clicking the sentence gives up and shows the answer. Your grade covers your last 10 answers; giving up does not count.
 
 Click the line to open the lesson: **Got it** never shows it again, **Next** picks another, **Close** folds it. From the keyboard: `ctrl+x` `tab`, then `g`, `n`, `c`, or `m` for the mode once it is open.
 

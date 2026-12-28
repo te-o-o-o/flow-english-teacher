@@ -6,8 +6,8 @@ import type { Mood } from './face'
 import { COLUMNS, ROWS } from './icon'
 import { byHand, inWords, missing, parseLanguage, readWords, request } from './language'
 import type { Words } from './language'
-import { MODES, NO_SCORE, addAnswer, cloze, grade, isRight, lessons, parseLearner, pick } from './lessons'
-import type { Kind, Mode, Score } from './lessons'
+import { MODES, NO_SCORE, addAnswer, cloze, grade, isExact, isRight, lessons, parseLearner, pick } from './lessons'
+import type { Kind, Lesson, Mode, Score } from './lessons'
 import { APPROVED, CHANGES, LESSON, SHOWN, remark } from './remarks'
 
 // One line above the prompt, a lesson's title or a sentence to complete; a click
@@ -108,14 +108,20 @@ async function play($: EngineInterface, run = ++film, step = 0): Promise<void> {
   $.clock.after(ms, () => void play($, run, next).catch(() => {}))
 }
 
-async function moodOf($: EngineInterface): Promise<Mood> {
-  const given = await read($, typed)
+// The lesson in the band, explained in the person's language.
+async function current($: EngineInterface): Promise<Lesson | undefined> {
   const id = await read($, lesson)
   const now = lessons.find(l => l.id === id)
+  return now && inWords(now, (await read($, words))[now.id])
+}
+
+async function moodOf($: EngineInterface): Promise<Mood> {
+  const given = await read($, typed)
+  const now = await current($)
   if (!given || now === undefined || !(await read($, isOpen))) {
     return 'calm'
   }
-  return isRight(given, cloze(now.example).answer) ? 'glad' : 'sad'
+  return isRight(given, now) ? 'glad' : 'sad'
 }
 
 async function advance($: EngineInterface) {
@@ -154,8 +160,7 @@ export const register: Register = on => {
   // The desktop app frames whatever is above the prompt, across its whole width. So the
   // way in is a fox on the message box's left end, and the band stays empty until it is opened.
   on('ui.render', { component: 'BesidePrompt' }, async ($, e, next) => {
-    const id = await read($, lesson)
-    const now = lessons.find(l => l.id === id)
+    const now = await current($)
     if (e.surface !== 'desktop' || now === undefined) {
       return next(e)
     }
@@ -184,9 +189,7 @@ export const register: Register = on => {
   })
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
-    const id = await read($, lesson)
-    const plain = lessons.find(l => l.id === id)
-    const now = plain && inWords(plain, (await read($, words))[plain.id])
+    const now = await current($)
     if (e.props.hasSurvey || now === undefined) {
       return next(e)
     }
@@ -204,7 +207,7 @@ export const register: Register = on => {
       await setOpen(true)
       if (said !== '') {
         // From the store: another session may have added answers.
-        const points = addAnswer(await storedScore($), isRight(said, answer))
+        const points = addAnswer(await storedScore($), isRight(said, now))
         await $.store.set(SCORE, points)
         await update($, score, () => points)
         if (!isDesktop) {
@@ -323,9 +326,11 @@ export const register: Register = on => {
         await focusField()
       }
     }
+    const right = given !== null && isRight(given, now)
+    const isOther = given !== null && right && !isExact(given, now)
     // On the sentence's own row: a short band scrolls, and would hide a row above.
-    const verdict = !quiz || !given ? null : isRight(given, answer) ? (
-      <Text color="success" bold>✓ Correct! </Text>
+    const verdict = !quiz || !given ? null : right ? (
+      <Text color="success" bold>{isOther ? `✓ “${given}” works too. ` : '✓ Correct! '}</Text>
     ) : (
       <Text color="error">✗ {given} </Text>
     )
@@ -334,7 +339,6 @@ export const register: Register = on => {
       // One large sentence, and everything happens in it: the field is the gap, and the
       // correction takes its place. The fox stands on the frame, so its remark goes on top.
       const asking = quiz && !opened
-      const right = given !== null && isRight(given, answer)
       const [says, fill] = !quiz
         ? [LESSON, tint]
         : !given
@@ -375,6 +379,7 @@ export const register: Register = on => {
         <Box flexDirection="column" gap="sm" padding="sm">
           {!asking && <Box>{pill(remark(says, now.id), fill, 'body')}</Box>}
           {sentence}
+          {isOther && <Text size="caption" dimColor>“{given}” works too.</Text>}
           {!asking && (
             <Text>
               <Text weight="semibold">{now.title}</Text>

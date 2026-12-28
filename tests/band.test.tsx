@@ -5,7 +5,7 @@ import { HEIGHT, JUMP_TICKS, WIDTH, draw, stretchOf } from '../hooks/fox'
 import { french } from '../hooks/french'
 import { inWords, missing, readWords } from '../hooks/language'
 import { APPROVED, CHANGES, SHOWN } from '../hooks/remarks'
-import { NO_SCORE, addAnswer, cloze, grade, isRight, lessons, parseLearner, pick } from '../hooks/lessons'
+import { NO_SCORE, addAnswer, cloze, grade, isExact, isRight, lessons, parseLearner, pick } from '../hooks/lessons'
 
 const BAND = {
   plugin: 'flow-english-teacher',
@@ -108,13 +108,25 @@ test('every lesson has its own id, and a sentence to complete', () => {
   expect(new Set(lessons.map(l => l.id)).size).toBe(lessons.length)
 })
 
+const byId = (id: string) => lessons.find(l => l.id === id)!
+
 test('contractions, case and punctuation are forgiven, another word is not', () => {
-  expect(isRight('do not agree', "don't agree")).toBe(true)
-  expect(isRight('I will take', "I'll take")).toBe(true)
-  expect(isRight('we are launching', "We're launching")).toBe(true)
-  expect(isRight(' Figure  out. ', 'figure out')).toBe(true)
-  expect(isRight('play devil’s advocate', "play devil's advocate")).toBe(true)
-  expect(isRight('figured out', 'figure out')).toBe(false)
+  expect(isRight('do not agree', byId('agree'))).toBe(true)
+  expect(isRight('I will take', byId('going-to-will'))).toBe(true)
+  expect(isRight('we are launching', byId('present-for-future'))).toBe(true)
+  expect(isRight(' Figure  out. ', byId('figure-out'))).toBe(true)
+  expect(isRight('play devil’s advocate', byId('devils-advocate'))).toBe(true)
+  expect(isRight('low hanging fruit', byId('low-hanging-fruit'))).toBe(true)
+  expect(isRight('figured out', byId('figure-out'))).toBe(false)
+})
+
+test('a synonym is right, unless it is the hint on screen', () => {
+  const english = byId('put-off')
+  expect(isRight('pushed back', english)).toBe(true)
+  expect(isRight('postponed', english)).toBe(false) // it is the hint
+  expect(isRight('postponed', inWords(english, french['put-off']))).toBe(true) // the hint is "reporter"
+  expect(isRight('cancelled', english)).toBe(false)
+  for (const l of lessons) for (const other of l.also ?? []) expect(isExact(other, l)).toBe(false)
 })
 
 test('the desktop app starts with a pill, unfolds on a click, and keeps the score', async ($, on) => {
