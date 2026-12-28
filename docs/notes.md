@@ -14,6 +14,7 @@
 - The grade covers the last 10 answers, so it follows progress. A quiz whose answer was shown is replaced on Close: asking it again would be a free point.
 - The desktop app frames anything above the prompt across the whole width, so the folded teacher is an icon that floats from the `BesidePrompt` cell. That place takes no picture, so it is drawn in pixels, a Box per run.
 - The fox moves even where the system asks for less motion: a still fox looked like a bug. "Calm the fox" is drawn only there, and is kept.
+- In the desktop app a field is drawn without a button when it has no `submitLabel`, so it can sit inside a sentence.
 - "Got it" is kept by Claude Code's plugin store, not in the log.
 
 ## Verified

@@ -6,6 +6,7 @@ import { byHand, inWords, missing, parseLanguage, readWords, request } from './l
 import type { Words } from './language'
 import { MODES, NO_SCORE, addAnswer, cloze, grade, isRight, lessons, parseLearner, pick } from './lessons'
 import type { Kind, Mode, Score } from './lessons'
+import { APPROVED, CHANGES, LESSON, SHOWN, remark } from './remarks'
 
 // One line above the prompt, a lesson's title or a sentence to complete; a click
 // opens the lesson. A quiz has its field on the line. The button at its right picks mix, lesson or quiz.
@@ -48,6 +49,10 @@ const TINTS: Record<Kind, string> = {
   expression: '#a08350',
   construction: '#9c7aa5',
 }
+
+// Dark enough for a light window, light enough for a dark one, in large type.
+const RIGHT = '#6f9b77'
+const WRONG = '#b97c77'
 
 async function learned($: EngineInterface): Promise<string[]> {
   const value = await $.store.get(LEARNED)
@@ -162,14 +167,14 @@ export const register: Register = on => {
     const setOpen = (open: boolean) => update($, isOpen, () => open)
     const check = async (text: string) => {
       const said = text.trim()
+      await update($, typed, () => said)
+      await setOpen(true)
       if (said !== '') {
         // From the store: another session may have added answers.
         const points = addAnswer(await storedScore($), isRight(said, answer))
         await $.store.set(SCORE, points)
         await update($, score, () => points)
       }
-      await update($, typed, () => said)
-      await setOpen(true)
     }
     // The person just pressed a button in the band: hand the keys to the field.
     const focusField = () => $.ui.focus({ requestId: e.requestId, key: 'answer' }).catch(() => {})
@@ -183,30 +188,22 @@ export const register: Register = on => {
       }
     }
 
-    // Real type sizes where the surface has them; the terminal keeps its one line.
-    // There, colour stays on the pill and the bar: the words are only bolder.
     const isDesktop = e.surface === 'desktop'
-    const strong = isDesktop ? 'text' : color
     const tint = TINTS[now.kind]
     // The round border is what rounds the fill. An SVG pill put the row out of line.
-    const pill = (text: string) => (
-      <Box borderStyle="round" borderColor={`${tint}00`} backgroundColor={`${tint}55`} paddingX="sm" paddingY={0}>
-        <Text size="caption" weight="medium">{text}</Text>
+    const pill = (text: string, fill: string, size: 'caption' | 'body' = 'caption') => (
+      <Box borderStyle="round" borderColor={`${fill}00`} backgroundColor={`${fill}55`} paddingX="sm" paddingY={0}>
+        <Text size={size} weight="medium">{text}</Text>
       </Box>
     )
-    const badge = pill(now.kind)
     const question = (
       <Text>
         {before}
-        <Text color={strong} bold>______</Text>
+        <Text color={color} bold>______</Text>
         <Text dimColor> ({hint})</Text>
         {after}
       </Text>
     )
-    const field = quiz && (
-      <Input key="answer" placeholder="→ type your answer" submitLabel="check" onSubmit={check} />
-    )
-
     const isWoken = await read($, moves)
     const wake = async () => {
       await $.store.set(MOVES, !isWoken)
@@ -231,30 +228,13 @@ export const register: Register = on => {
       }
       return (
         <Button key="unfold" plain label="Open the English teacher" onPress={unfold}>
-          {pill(['English', grade(points)].filter(Boolean).join(' · '))}
+          {pill(['English', grade(points)].filter(Boolean).join(' · '), tint)}
         </Button>
       )
     }
 
-    // Unfolded, the desktop app has nothing to click before a lesson: it shows at once.
-    if (!(await read($, isOpen)) && (quiz || !isDesktop)) {
-      if (isDesktop) {
-        return (
-          <Box gap="sm" alignItems="center" flexWrap="wrap">
-            <Button key="open" plain onPress={() => setOpen(true)}>
-              <Box gap="sm" alignItems="center">
-                {badge}
-                {question}
-              </Box>
-            </Button>
-            {field}
-            <Button key="mode" label={shown} dimColor onPress={pickMode} />
-            {fox}
-            <Text size="caption" dimColor>{marks}</Text>
-            <Button key="fold" label="Hide" dimColor onPress={() => update($, isUnfolded, () => false)} />
-          </Box>
-        )
-      }
+    const opened = await read($, isOpen)
+    if (!isDesktop && !opened) {
       return (
         <Box gap="sm" flexWrap="wrap">
           <Button key="open" plain onPress={() => setOpen(true)}>
@@ -269,7 +249,7 @@ export const register: Register = on => {
               )}
             </Box>
           </Button>
-          {field}
+          {quiz && <Input key="answer" placeholder="→ type your answer" submitLabel="check" onSubmit={check} />}
           <Button key="mode" label={shown} dimColor onPress={pickMode} />
           <Text dimColor>{grade(points)}</Text>
         </Box>
@@ -301,45 +281,92 @@ export const register: Register = on => {
     }
     // On the sentence's own row: a short band scrolls, and would hide a row above.
     const verdict = !quiz || !given ? null : isRight(given, answer) ? (
-      <Text color={isDesktop ? '#7fa886' : 'success'} bold>✓ Correct! </Text>
+      <Text color="success" bold>✓ Correct! </Text>
     ) : (
-      <Text color={isDesktop ? '#c08a86' : 'error'}>✗ {given} </Text>
-    )
-
-    const example = (
-      <Text>
-        “{before}
-        <Text color={strong} bold>{answer}</Text>
-        {after}”
-      </Text>
-    )
-    const actions = (
-      <Box gap="sm">
-        <Button key="got-it" label="Got it" hotkey="g" variant="primary" onPress={gotIt} />
-        <Button key="next" label="Next" hotkey="n" onPress={another} />
-        <Button key="close" label="Close" hotkey="c" role="dismiss" onPress={close} />
-        <Button key="mode" label={shown} hotkey="m" dimColor onPress={pickMode} />
-        {fox}
-      </Box>
+      <Text color="error">✗ {given} </Text>
     )
 
     if (isDesktop) {
+      // One large sentence, and everything happens in it: the field is the gap, and the
+      // correction takes its place. The fox stands on the frame, so its remark goes on top.
+      const asking = quiz && !opened
+      const right = given !== null && isRight(given, answer)
+      const [says, fill] = !quiz
+        ? [LESSON, tint]
+        : !given
+          ? [SHOWN, tint]
+          : right
+            ? [APPROVED, RIGHT]
+            : [CHANGES, WRONG]
+      const sentence = asking ? (
+        <Box gap="sm" alignItems="center" flexWrap="wrap">
+          {before !== '' && <Text size="title" weight="medium">{before.trim()}</Text>}
+          <Box width={Math.max(hint.length, answer.length) + 6}>
+            <Input key="answer" placeholder={hint} onSubmit={check} />
+          </Box>
+          <Text size="title" weight="medium">{after.trim()}</Text>
+        </Box>
+      ) : (
+        <Text size="title" weight="medium">
+          {before}
+          {given && !right && <Text color={WRONG} strikethrough>{given}</Text>}
+          {given && !right && ' '}
+          <Text color={quiz ? RIGHT : tint} weight="semibold">{answer}</Text>
+          {after}
+        </Text>
+      )
+      // The last ten answers, oldest first; the empty ones are still to come.
+      // Drawn, not Boxes: a Box this small only has sharp corners.
+      const squares = Array.from({ length: 10 }, (_, i) => {
+        const fill = points.last[i] === undefined ? '#88888840' : points.last[i] ? RIGHT : WRONG
+        return `<rect x="${i * 15}" width="11" height="11" rx="3.5" fill="${fill}"/>`
+      }).join('')
+      const { Svg } = $.ui.resolve(e)
+      const know = async () => {
+        const ids = await learned($)
+        await $.store.set(LEARNED, [...new Set([...ids, now.id])])
+        await another()
+      }
       return (
         <Box flexDirection="column" gap="sm" padding="sm">
-          <Box gap="sm" alignItems="center">
-            {badge}
-            <Text size="caption" dimColor>{now.level}</Text>
-            {verdict}
-            {verdict && <Text size="caption" dimColor>{marks}</Text>}
+          {!asking && <Box>{pill(remark(says, now.id), fill, 'body')}</Box>}
+          {sentence}
+          {!asking && (
+            <Text>
+              <Text weight="semibold">{now.title}</Text>
+              <Text size="caption" dimColor>  {now.kind}, {now.level}</Text>
+            </Text>
+          )}
+          {!asking && <Text>{now.meaning}</Text>}
+          {!asking && <Text size="footnote" dimColor>{now.tip}</Text>}
+          <Box gap="sm" alignItems="center" flexWrap="wrap" justifyContent="space-between">
+            <Box gap="sm" alignItems="center">
+              <Svg
+                source={`<svg xmlns="http://www.w3.org/2000/svg" width="146" height="11" viewBox="0 0 146 11">${squares}</svg>`}
+                alt={`Your last answers: ${points.last.map(ok => (ok ? 'right' : 'wrong')).join(', ') || 'none yet'}`}
+                width={146}
+                height={11}
+              />
+              <Text size="caption" dimColor>{marks}</Text>
+              {asking && <Text size="caption" dimColor>Write in the gap, then press Enter</Text>}
+            </Box>
+            {asking ? (
+              <Box gap="sm" alignItems="center">
+                <Button key="open" label="Show me" dimColor onPress={() => setOpen(true)} />
+                <Button key="mode" label={shown} dimColor onPress={pickMode} />
+                {fox}
+                <Button key="fold" label="Hide" dimColor onPress={fold} />
+              </Box>
+            ) : (
+              <Box gap="sm" alignItems="center">
+                <Button key="got-it" label="I know this one" hotkey="g" dimColor onPress={know} />
+                <Button key="mode" label={shown} hotkey="m" dimColor onPress={pickMode} />
+                {fox}
+                <Button key="close" label="Hide" hotkey="c" dimColor onPress={close} />
+                <Button key="next" label="Next" hotkey="n" variant="primary" onPress={another} />
+              </Box>
+            )}
           </Box>
-          <Text size="title" weight="semibold">{now.title}</Text>
-          <Text>{now.meaning}</Text>
-          <Box gap="sm">
-            <Box width={0.3} backgroundColor={tint} />
-            <Text size="heading">{example}</Text>
-          </Box>
-          <Text size="footnote" dimColor>{now.tip}</Text>
-          <Box justifyContent="flex-end">{actions}</Box>
         </Box>
       )
     }
@@ -354,10 +381,17 @@ export const register: Register = on => {
         <Text>{now.meaning}</Text>
         <Text>
           {verdict}
-          {example}
+          “{before}
+          <Text color={color} bold>{answer}</Text>
+          {after}”
         </Text>
         <Text dimColor>{now.tip}</Text>
-        {actions}
+        <Box gap="sm">
+          <Button key="got-it" label="Got it" hotkey="g" variant="primary" onPress={gotIt} />
+          <Button key="next" label="Next" hotkey="n" onPress={another} />
+          <Button key="close" label="Close" hotkey="c" role="dismiss" onPress={close} />
+          <Button key="mode" label={shown} hotkey="m" dimColor onPress={pickMode} />
+        </Box>
       </Box>
     )
   })

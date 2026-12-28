@@ -3,6 +3,7 @@ import { expect, mock, test } from 'claude-code/testing'
 import { HEIGHT, JUMP_TICKS, WIDTH, draw, stretchOf } from '../hooks/fox'
 import { french } from '../hooks/french'
 import { inWords, missing, readWords } from '../hooks/language'
+import { APPROVED, CHANGES, SHOWN } from '../hooks/remarks'
 import { NO_SCORE, addAnswer, cloze, grade, isRight, lessons, parseLearner, pick } from '../hooks/lessons'
 
 const BAND = {
@@ -20,6 +21,13 @@ const BAND = {
 } as const
 
 const B1 = 'Current level: B1\nRecurring mistakes: articles, gerund-infinitive\nEnglish messages so far: 12\n'
+
+// The lesson whose sentence the desktop app asks: its hint is in the field, the words around it.
+async function askedIn(ui: { find: Function; findAll: Function }) {
+  const hint = (await ui.find({ key: 'answer' }))?.props.placeholder
+  const texts: string[] = (await ui.findAll({ type: 'Text' })).map((t: { text: string }) => t.text)
+  return lessons.map(l => cloze(l.example)).find(c => c.hint === hint && texts.includes(c.after.trim()) && (c.before === '' || texts.includes(c.before.trim())))
+}
 
 test('the button goes round mix, lesson and quiz, and a quiz hides its answer', async ($, on) => {
   mock.store(on)
@@ -125,19 +133,24 @@ test('the desktop app starts with a pill, unfolds on a click, and keeps the scor
   await ui.press({ key: 'mode' })
   expect(await ui.find({ key: 'got-it' })).toBeUndefined() // a quiz hides its answer
 
+  const says = async (list: string[]) => (await ui.findAll({ type: 'Text' })).some(t => list.includes(t.text))
   await ui.input({ key: 'answer', text: 'nonsense' })
+  expect(await says(CHANGES)).toBe(true)
+  expect((await ui.find({ type: 'Text', text: /^nonsense$/ }))?.props.strikethrough).toBe(true)
   await ui.press({ key: 'next' })
-  const asked = (await ui.find({ key: 'open' }))?.text ?? ''
-  const right = lessons.map(l => cloze(l.example)).find(c => asked.includes(`${c.before}______ (${c.hint})${c.after}`))
-  await ui.input({ key: 'answer', text: right?.answer ?? '' })
-  expect(await ui.find({ type: 'Text', text: /Correct/ })).toBeDefined()
+  const asked = await askedIn(ui)
+  await ui.input({ key: 'answer', text: asked?.answer ?? '' })
+  expect(await says(APPROVED)).toBe(true)
   await ui.press({ key: 'close' })
   expect(await pill()).toBe('English · 1/2')
 
   await ui.press({ key: 'unfold' })
-  expect((await ui.find({ key: 'open' }))?.text === asked).toBe(false) // an answer seen is not asked again
+  expect((await askedIn(ui))?.answer === asked?.answer && (await askedIn(ui))?.before === asked?.before).toBe(false) // an answer seen is not asked again
   await ui.press({ key: 'open' })
-  await ui.press({ key: 'close' })
+  expect(await says(SHOWN)).toBe(true)
+  await ui.press({ key: 'got-it' }) // and straight to another one
+  expect(await ui.find({ key: 'answer' })).toBeDefined()
+  await ui.press({ key: 'fold' })
   expect(await pill()).toBe('English · 1/2') // giving up costs nothing
 })
 
@@ -175,9 +188,7 @@ test('once its icon shows, the desktop app keeps the band empty until a click', 
   const ground = await feet()
   await icon.pointer({ type: 'down', x: 1, y: 2, button: 'left' })
   for (let i = 0; i < 3 && !/quiz/.test((await band.find({ key: 'mode' }))?.text ?? ''); i++) await band.press({ key: 'mode' })
-  const asked = (await band.find({ key: 'open' }))?.text ?? ''
-  const right = lessons.map(l => cloze(l.example)).find(c => asked.includes(`${c.before}______ (${c.hint})${c.after}`))
-  await band.input({ key: 'answer', text: right?.answer ?? '' })
+  await band.input({ key: 'answer', text: (await askedIn(band))?.answer ?? '' })
   await icon.advance(350)
   expect((await feet()) < ground).toBe(true)
   await icon.advance(2000)
