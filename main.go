@@ -11,8 +11,10 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"sort"
 	"strings"
@@ -116,6 +118,54 @@ func summary(entries []entry) string {
 	return fmt.Sprintf("Current level: %s\nRecurring mistakes: %s\nEnglish messages so far: %d\n", l, r, len(entries))
 }
 
+// ownLanguage picks what to explain mistakes in. English is skipped: someone who
+// practises it may well have set everything to it. "" means nothing else was found.
+func ownLanguage(candidates []string) string {
+	for _, c := range candidates {
+		c, _, _ = strings.Cut(strings.TrimSpace(c), ".") // fr_FR.UTF-8
+		l := strings.ToLower(c)
+		// It ends up in a prompt: a name or a code, nothing longer.
+		if languageName.MatchString(c) && l != "c" && l != "posix" && l != "en" && !strings.HasPrefix(l, "en-") && !strings.HasPrefix(l, "en_") && !strings.HasPrefix(l, "english") {
+			return c
+		}
+	}
+	return ""
+}
+
+var (
+	languageName = regexp.MustCompile(`^\pL[\pL\pM ()_-]{0,39}$`)
+	appleTag     = regexp.MustCompile(`[A-Za-z]{2,3}(?:-[A-Za-z0-9]+)*`)
+)
+
+// languages lists the person's languages: the one set in Claude Code, then the system's.
+func languages() []string {
+	var found []string
+	dir := os.Getenv("CLAUDE_CONFIG_DIR")
+	if home, err := os.UserHomeDir(); dir == "" && err == nil {
+		dir = filepath.Join(home, ".claude")
+	}
+	var settings struct {
+		Language string `json:"language"`
+	}
+	if b, err := os.ReadFile(filepath.Join(dir, "settings.json")); err == nil && json.Unmarshal(b, &settings) == nil {
+		found = append(found, settings.Language)
+	}
+	switch runtime.GOOS {
+	case "darwin":
+		out, _ := exec.Command("defaults", "read", "-g", "AppleLanguages").Output()
+		found = append(found, appleTag.FindAllString(string(out), -1)...)
+	case "windows":
+		out, _ := exec.Command("reg", "query", `HKCU\Control Panel\International\User Profile`, "/v", "Languages").Output()
+		if _, list, ok := strings.Cut(string(out), "REG_MULTI_SZ"); ok {
+			found = append(found, strings.Split(strings.TrimSpace(list), `\0`)...)
+		}
+	default:
+		found = append(found, strings.Split(os.Getenv("LANGUAGE"), ":")...)
+		found = append(found, os.Getenv("LC_ALL"), os.Getenv("LC_MESSAGES"), os.Getenv("LANG"))
+	}
+	return found
+}
+
 func logPath() (string, error) {
 	dir := os.Getenv("FLOW_ENGLISH_TEACHER_DIR")
 	if dir == "" {
@@ -197,6 +247,9 @@ func run(args []string) error {
 		fmt.Print(rules, "\n## Learner\n\n")
 	}
 	fmt.Print(summary(entries))
+	if l := ownLanguage(languages()); l != "" {
+		fmt.Println("Own language:", l)
+	}
 	return nil
 }
 

@@ -1,7 +1,7 @@
 {
   "name": "flow-english-teacher",
   "version": "0.1.0",
-  "description": "Write French or English to Claude: only your English gets corrected, at your level, with a small lesson above the prompt.",
+  "description": "Write to Claude in your language or in English: only your English gets corrected, at your level, with a small lesson above the prompt.",
   "author": {
     "name": "te-o-o-o"
   },

@@ -2,6 +2,8 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import { COLUMNS, ROWS } from './icon'
+import { byHand, inWords, missing, parseLanguage, readWords, request } from './language'
+import type { Words } from './language'
 import { MODES, NO_SCORE, addAnswer, cloze, grade, isRight, lessons, parseLearner, pick } from './lessons'
 import type { Kind, Mode, Score } from './lessons'
 
@@ -17,11 +19,13 @@ const score = atom({ plugin: 'flow-english-teacher', key: 'score' } as const, NO
 const typed = atom({ plugin: 'flow-english-teacher', key: 'typed' } as const, null)
 const mode = atom({ plugin: 'flow-english-teacher', key: 'mode' } as const, 'mix')
 const seen = atom({ plugin: 'flow-english-teacher', key: 'seen' } as const, [])
+const words = atom({ plugin: 'flow-english-teacher', key: 'words' } as const, {})
 
 // In $.store, kept across sessions.
 const LEARNED = 'learned' // lessons marked "Got it"
 const MODE = 'mode'
 const SCORE = 'score'
+const WORDS = 'words:' // + a language: its lessons, translated
 
 // Theme keys, not raw colours: they stay readable on a light terminal.
 const COLORS: Record<Kind, string> = {
@@ -54,10 +58,30 @@ async function storedScore($: EngineInterface): Promise<Score> {
 
 const asQuiz = (m: Mode) => m === 'quiz' || (m === 'mix' && Math.random() < 0.5)
 
-async function advance($: EngineInterface) {
-  // Without the binary (not built yet), lessons still show, at the default level.
+// Without the binary (not built yet), lessons still show, in English, at the default level.
+async function summary($: EngineInterface): Promise<string> {
   const run = await $.process.run([`${$.plugin.root}/flow-english-teacher`], { timeoutMs: 2000 }).catch(() => null)
-  const next = pick(parseLearner(run?.stdout ?? ''), await learned($), await read($, seen))
+  return run?.stdout ?? ''
+}
+
+// Once per language, and only what is missing: a request that fails is made again next session.
+async function translate($: EngineInterface, language: string, kept: Record<string, Words>) {
+  let done = kept
+  $.ui.toast(`Translating the English lessons for you (${language}), once. It takes a minute.`)
+  await Promise.all(
+    missing(done).map(async batch => {
+      const reply = await $.model.complete({ model: 'haiku', prompt: request(language, batch), maxTokens: 8000, timeoutMs: 120_000 })
+      if (reply.isAnswered) {
+        done = { ...done, ...readWords(reply.text, batch) }
+        await $.store.set(WORDS + language, done)
+        await update($, words, () => done)
+      }
+    }),
+  )
+}
+
+async function advance($: EngineInterface) {
+  const next = pick(parseLearner(await summary($)), await learned($), await read($, seen))
   const quiz = asQuiz(await read($, mode))
   await update($, isQuiz, () => quiz)
   await update($, typed, () => null)
@@ -74,7 +98,13 @@ export const register: Register = on => {
     await update($, mode, () => MODES.find(m => m === kept) ?? 'mix')
     const points = await storedScore($)
     await update($, score, () => points)
+    const language = parseLanguage(await summary($))
+    const ready = byHand(language) ?? ((await $.store.get(WORDS + language)) as Record<string, Words> | null | undefined) ?? {}
+    await update($, words, () => ready)
     await advance($)
+    if (byHand(language) === undefined && missing(ready).length > 0 && e.isInteractive) {
+      $.clock.after(1, () => void translate($, language, ready).catch(() => {})) // the session does not wait for it
+    }
     return started
   })
 
@@ -110,7 +140,8 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     const id = await read($, lesson)
-    const now = lessons.find(l => l.id === id)
+    const plain = lessons.find(l => l.id === id)
+    const now = plain && inWords(plain, (await read($, words))[plain.id])
     if (e.props.hasSurvey || now === undefined) {
       return next(e)
     }

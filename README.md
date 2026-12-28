@@ -1,15 +1,16 @@
 <h1 align="center">flow-english-teacher</h1>
-<p align="center">Write French or English to Claude. Only your English gets corrected. Your French is your problem.</p>
+<p align="center">Write to Claude in your language or in English. Only your English gets corrected. The rest is your problem.</p>
 <p align="center"><sub>v0.1.0 · Go · Claude Code plugin · MIT</sub></p>
 <p align="center"><a href="#features">Features</a> · <a href="#install">Install</a> · <a href="#usage">Usage</a> · <a href="#development">Development</a></p>
 
 ## Features
 
-- **Knows when to correct**: English sentences only, never French, code or pasted text.
+- **Knows when to correct**: English sentences only, never your own language, code or pasted text.
 - **Work first**: Claude does the task, then adds a short footer.
-- **Follows your level**: from one basic fix explained in French (A2) to nuance explained in English (C1). It moves one step at most every 10 English messages.
+- **Follows your level**: from one basic fix explained in your language (A2) to nuance explained in English (C1). It moves one step at most every 10 English messages.
+- **Speaks your language**: found from Claude Code's `language` setting, then your system's, skipping English. The lessons come in English and French; for another language, Claude (Haiku) translates the basic ones once, from your plan, and they stay on your disk.
 - **Remembers your habits**: mistakes you repeat take priority.
-- **A small lesson above the prompt**: click it for a tense, an irregular verb, a phrasal verb, a construction or an expression, with an example. 128 of them, all stored in the plugin: no network, no tokens, picked from your repeated mistakes, then your level.
+- **A small lesson above the prompt**: click it for a tense, an irregular verb, a phrasal verb, a construction or an expression, with an example. 128 of them, all stored on your disk and picked from your repeated mistakes, then your level.
 - **Private log**: levels and mistake types are saved on your disk, never your sentences.
 
 ## Install

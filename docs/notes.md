@@ -1,11 +1,13 @@
 # Notes
 
-- The language is detected by Claude, not by code: mixed messages defeat simple detectors.
+- The language of a message is detected by Claude, not by code: mixed messages defeat simple detectors.
 - The Stop hook reads the footer from Claude's reply, so logging needs no tool call or permission prompt.
 - The level is recomputed from the log each session. It is Claude's estimate, not an exam result.
 - The level given to Claude is refreshed at session start only, not mid-session.
 
 - Lessons are written by hand, not generated: a click is instant, costs no tokens and cannot invent a rule.
+- The learner's own language comes from the settings, never from their messages: nothing they write is stored. English is skipped, since someone who practises it may have set everything to it.
+- Other languages are translated by a model once, from the English text, and checked for shape only: a wrong nuance can slip in. English and French are by hand.
 - The quiz field sits on the line itself: Claude Code gives the keyboard to a field the person clicks, not to one drawn after a button press, and the keys would go to the prompt.
 - A quiz knows one answer. Another correct word is marked wrong, so the card shows the expected one rather than explaining the mistake.
 - In the desktop app, a Box gets rounded corners from `borderStyle="round"`: not documented, seen in version 20.3155.1. An SVG label put the row out of line.
@@ -17,4 +19,4 @@
 
 - macOS (arm64), Claude Code 2.1.358: tests, and real sessions in French, English and mixed, and the lesson band and its mode button used with the mouse in a simulated terminal.
 - macOS, Claude Desktop 20.3155.1, Code tab, local session, dark theme: the band, by hand. Light theme: not seen.
-- Linux, Windows: the Go tests pass in CI; the band has not run there.
+- Linux, Windows: the Go tests pass in CI; the band and the detection of the system's language have not run there.

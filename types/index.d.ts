@@ -1,5 +1,6 @@
 export type LessonId = string
 export type Score = { last: boolean[]; streak: number } // the last 10 quiz answers, and right ones in a row
+export type Words = { title?: string; meaning: string; tip: string; hint?: string }
 export type Shown = 'mix' | 'lesson' | 'quiz'
 
 declare module 'claude-code' {
@@ -13,6 +14,7 @@ declare module 'claude-code' {
       score: Score // kept in $.store
       typed: string | null // the answer given to the quiz, null when none was
       mode: Shown // what the person picked, kept in $.store
+      words: Record<LessonId, Words> // explanations in the learner's language; English where missing
       seen: LessonId[] // shown this session, so Next does not come back to them
     }
   }

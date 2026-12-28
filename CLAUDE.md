@@ -5,7 +5,9 @@
 | `rules.md` | what Claude is told: when and how to correct | embedded in the binary: rebuild after editing |
 | `main.go` | hooks (`start`, `stop`), level, log | never stores the user's sentences |
 | `hooks/hooks.json` | wires the hooks and the band | |
-| `hooks/lessons.ts` | the lessons, and which comes next | French up to B1, English after |
+| `hooks/lessons.ts` | the lessons, and which comes next | written in English |
+| `hooks/language.ts` | puts the lessons up to B1 in the learner's language | asks a model once per language, never at a click |
+| `hooks/french.ts` | the French, by hand | a new lesson up to B1 needs its line here |
 | `hooks/register.tsx` | the band above the prompt | thin: no choice of lesson here; the desktop app has its own layout |
 | `hooks/icon.tsx` | the desktop app's fox, on screen | runs apart from the hooks: it can only post messages |
 | `hooks/fox.ts` | the fox's pixels: wink, hop, magnifying glass, jump | one letter per pixel, no Claude Code in it |

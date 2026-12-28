@@ -1,6 +1,8 @@
 import { expect, mock, test } from 'claude-code/testing'
 
 import { HEIGHT, JUMP_TICKS, WIDTH, draw } from '../hooks/fox'
+import { french } from '../hooks/french'
+import { inWords, missing, readWords } from '../hooks/language'
 import { NO_SCORE, addAnswer, cloze, grade, isRight, lessons, parseLearner, pick } from '../hooks/lessons'
 
 const BAND = {
@@ -196,4 +198,42 @@ test('the fox keeps its size, winks, hops when folded, reads with a glass when o
   expect(draw({ tick: 0, isOpen: true, jump: 0 }).join()).toMatch(/G/)
   expect(/G/.test(still)).toBe(false)
   expect(draw({ tick: 0, isOpen: false, jump: 15 }).at(-1)).toBe('.'.repeat(WIDTH))
+})
+
+test('French is complete, and a translation never touches the answer', () => {
+  const basic = lessons.filter(l => l.level === 'A2' || l.level === 'B1')
+  expect(basic.filter(l => french[l.id] === undefined).map(l => l.id)).toEqual([])
+  expect(Object.keys(french).length).toBe(basic.length)
+  for (const l of basic) {
+    expect(cloze(inWords(l, french[l.id]).example).answer).toBe(cloze(l.example).answer)
+  }
+  const batch = missing({})[0] ?? []
+  const id = batch[0]?.id ?? ''
+  expect(readWords(`Sure! {"${id}": {"meaning": "m", "tip": "t", "hint": "a|b}"}, "other": {"meaning": "x", "tip": "y"}}`, batch)).toEqual({ [id]: { meaning: 'm', tip: 't', hint: 'a|b}' } })
+  expect(cloze(inWords(batch[0]!, { meaning: 'm', tip: 't', hint: 'a|b}' }).example).hint).toBe('a/b/')
+  expect(readWords('no json', batch)).toEqual({})
+})
+
+test('another language is translated once, then kept', async ($, on) => {
+  mock.store(on)
+  const clock = mock.clock(on)
+  let calls = 0
+  on('process.run', () => ({ value: { exitCode: 0, stdout: 'Current level: B1\nRecurring mistakes: none yet\nOwn language: vi-VN\n', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('ui.toast', () => ({ value: undefined }))
+  on('model.complete', (_, e) => {
+    calls++
+    const ids = [...e.prompt.matchAll(/"id":"([^"]+)"/g)].map(m => m[1])
+    return { value: { isAnswered: true, text: JSON.stringify(Object.fromEntries(ids.map(i => [i, { meaning: 'NGHIA', tip: 'MEO' }]))), usage: { input_tokens: 1, output_tokens: 1, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } } }
+  })
+  for (let session = 0; session < 2; session++) {
+    await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+    for (let i = 0; i < 5; i++) await clock.advance(10)
+    const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+    await ui.press({ key: 'open' })
+    expect(await ui.find({ type: 'Text', text: /NGHIA/ })).toBeDefined()
+    await ui.press({ key: 'close' })
+    await ui.unmount()
+    expect(calls).toBe(4)
+  }
 })
