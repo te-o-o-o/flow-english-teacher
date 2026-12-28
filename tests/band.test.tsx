@@ -247,7 +247,7 @@ test('another language is translated once, then kept', async ($, on) => {
   }
 })
 
-test('the fox holds still where less motion is asked for, until it is woken', async ($, on) => {
+test('the fox moves by default, and can be calmed where less motion is asked for', async ($, on) => {
   mock.store(on)
   on('process.run', () => ({ value: { exitCode: 0, stdout: B1, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
@@ -273,14 +273,14 @@ test('the fox holds still where less motion is asked for, until it is woken', as
 
   await icon.setMotionReduced(true)
   await icon.advance(210)
-  expect(await seen()).toBe(1)
-  expect((await band.find({ key: 'fox' }))?.text).toMatch(/Wake/)
-  await band.press({ key: 'fox' })
   expect((await seen()) > 1).toBe(true)
-
-  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
-  expect((await band.find({ key: 'fox' }))?.text).toMatch(/Calm/) // kept
+  expect((await band.find({ key: 'fox' }))?.text).toMatch(/Calm/)
   await band.press({ key: 'fox' })
   await icon.advance(210)
   expect(await seen()).toBe(1)
+
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  expect((await band.find({ key: 'fox' }))?.text).toMatch(/Wake/) // kept
+  await band.press({ key: 'fox' })
+  expect((await seen()) > 1).toBe(true)
 })

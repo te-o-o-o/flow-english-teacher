@@ -13,7 +13,7 @@
 - In the desktop app, a Box gets rounded corners from `borderStyle="round"`: not documented, seen in version 20.3155.1. An SVG label put the row out of line.
 - The grade covers the last 10 answers, so it follows progress. A quiz whose answer was shown is replaced on Close: asking it again would be a free point.
 - The desktop app frames anything above the prompt across the whole width, so the folded teacher is an icon that floats from the `BesidePrompt` cell. That place takes no picture, so it is drawn in pixels, a Box per run.
-- The fox obeys the system's "reduce motion", which looks like a bug to someone who forgot the setting: hence the "Wake the fox" button, drawn only then.
+- The fox moves even where the system asks for less motion: a still fox looked like a bug. "Calm the fox" is drawn only there, and is kept.
 - "Got it" is kept by Claude Code's plugin store, not in the log.
 
 ## Verified

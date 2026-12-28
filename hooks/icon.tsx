@@ -17,7 +17,7 @@ export const ROWS = HEIGHT * DOWN
 // Neighbours overlap by a hair: the app rounds sizes, and a gap would show as a line.
 const HAIR = 0.003
 
-// `moves`: the person woke the fox, though their system asks for less motion.
+// `moves`: false once the person calmed the fox, where their system asks for less motion.
 type Props = { isOpen: boolean; streak: number; moves: boolean }
 
 // Kept beside the surface, whose own state is only what was last drawn.

@@ -20,14 +20,14 @@ const typed = atom({ plugin: 'flow-english-teacher', key: 'typed' } as const, nu
 const mode = atom({ plugin: 'flow-english-teacher', key: 'mode' } as const, 'mix')
 const seen = atom({ plugin: 'flow-english-teacher', key: 'seen' } as const, [])
 const isStill = atom({ plugin: 'flow-english-teacher', key: 'isStill' } as const, false)
-const moves = atom({ plugin: 'flow-english-teacher', key: 'moves' } as const, false)
+const moves = atom({ plugin: 'flow-english-teacher', key: 'moves' } as const, true)
 const words = atom({ plugin: 'flow-english-teacher', key: 'words' } as const, {})
 
 // In $.store, kept across sessions.
 const LEARNED = 'learned' // lessons marked "Got it"
 const MODE = 'mode'
 const SCORE = 'score'
-const MOVES = 'moves' // the fox was woken, though the system asks for less motion
+const MOVES = 'moves' // false: the person calmed the fox
 const WORDS = 'words:' // + a language: its lessons, translated
 
 // Theme keys, not raw colours: they stay readable on a light terminal.
@@ -101,7 +101,7 @@ export const register: Register = on => {
     await update($, mode, () => MODES.find(m => m === kept) ?? 'mix')
     const points = await storedScore($)
     await update($, score, () => points)
-    const woken = (await $.store.get(MOVES)) === true
+    const woken = (await $.store.get(MOVES)) !== false
     await update($, moves, () => woken)
     const language = parseLanguage(await summary($))
     const ready = byHand(language) ?? ((await $.store.get(WORDS + language)) as Record<string, Words> | null | undefined) ?? {}
@@ -212,7 +212,7 @@ export const register: Register = on => {
       await $.store.set(MOVES, !isWoken)
       await update($, moves, () => !isWoken)
     }
-    // Only where the system asks for less motion: elsewhere the fox moves by itself.
+    // Only where the system asks for less motion: the fox moves there too, so the way to stop it is in sight.
     const fox = isDesktop && (await read($, isStill)) && (
       <Button key="fox" label={isWoken ? 'Calm the fox' : 'Wake the fox'} dimColor onPress={wake} />
     )

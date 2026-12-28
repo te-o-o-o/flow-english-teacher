@@ -12,7 +12,7 @@ declare module 'claude-code' {
       isUnfolded: boolean // the desktop app starts folded, behind an icon
       hasIcon: boolean // false until the icon says it shows: a pill stands in
       isStill: boolean // the system asks for less motion, says the icon
-      moves: boolean // the fox moves all the same, kept in $.store
+      moves: boolean // the fox moves all the same, unless calmed; kept in $.store
       score: Score // kept in $.store
       typed: string | null // the answer given to the quiz, null when none was
       mode: Shown // what the person picked, kept in $.store
