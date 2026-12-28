@@ -182,7 +182,7 @@ test('once its icon shows, the desktop app keeps the band empty until a click', 
   expect(await feet()).toBe(ground)
 })
 
-test('the fox keeps its size, winks, reads with a glass when open, and jumps', () => {
+test('the fox keeps its size, winks, hops when folded, reads with a glass when open, and jumps', () => {
   const still = draw({ tick: 0, isOpen: false, jump: 0 }).join()
   for (const isOpen of [false, true]) {
     for (let tick = 0; tick < 160; tick++) {
@@ -191,6 +191,8 @@ test('the fox keeps its size, winks, reads with a glass when open, and jumps', (
     }
   }
   expect(draw({ tick: 79, isOpen: false, jump: 0 }).join() === still).toBe(false)
+  const lands = (tick: number, isOpen: boolean) => /[A-Z]/.test(draw({ tick, isOpen, jump: 0 }).at(-1) ?? '')
+  expect([lands(3, false), lands(7, false), lands(30, false), lands(3, true)]).toEqual([false, true, true, true])
   expect(draw({ tick: 0, isOpen: true, jump: 0 }).join()).toMatch(/G/)
   expect(/G/.test(still)).toBe(false)
   expect(draw({ tick: 0, isOpen: false, jump: 15 }).at(-1)).toBe('.'.repeat(WIDTH))

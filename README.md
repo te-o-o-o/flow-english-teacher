@@ -23,7 +23,7 @@ claude --plugin-dir "$PWD"
 
 ## Usage
 
-In the Claude desktop app (Code tab, local session), a small fox sits on the message box, at its left: click it to open the teacher, and again to fold it. It reads along with a magnifying glass, and jumps when your answer is right. It holds still if your system asks for less motion.
+In the Claude desktop app (Code tab, local session), a small fox sits on the message box, at its left: click it to open the teacher, and again to fold it. Folded, it hops now and then; open, it reads along with a magnifying glass, and jumps when your answer is right. It holds still if your system asks for less motion.
 
 Write to Claude as usual. Say "stop correcting me" to pause it for the session.
 
