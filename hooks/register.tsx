@@ -370,7 +370,7 @@ export const register: Register = (on, options) => {
     )
     if (!isDesktop && !opened) {
       return (
-        <Box gap="sm" flexWrap="wrap">
+        <Box gap="sm" flexWrap="wrap" marginTop={1}>
           <Button key="open" plain onPress={() => setOpen(true)}>
             {/* In a Box, or the terminal inverts the whole sentence under the pointer. */}
             <Box>
@@ -510,8 +510,9 @@ export const register: Register = (on, options) => {
       )
     }
 
+    // Room above, unless the window is so short that it would hide a row of the lesson.
     return (
-      <Box flexDirection="column">
+      <Box flexDirection="column" marginTop={e.props.maxRows > 7 ? 1 : 0}>
         <Box>
           {face}
           <Text>
