@@ -1,6 +1,6 @@
 import { expect, mock, test } from 'claude-code/testing'
 
-import { HEIGHT, JUMP_TICKS, WIDTH, draw } from '../hooks/fox'
+import { HEIGHT, JUMP_TICKS, WIDTH, draw, stretchOf } from '../hooks/fox'
 import { french } from '../hooks/french'
 import { inWords, missing, readWords } from '../hooks/language'
 import { NO_SCORE, addAnswer, cloze, grade, isRight, lessons, parseLearner, pick } from '../hooks/lessons'
@@ -196,6 +196,15 @@ test('the fox keeps its size, winks, hops when folded, reads with a glass when o
   const lands = (tick: number, isOpen: boolean) => /[A-Z]/.test(draw({ tick, isOpen, jump: 0 }).at(-1) ?? '')
   expect([lands(3, false), lands(7, false), lands(30, false), lands(3, true)]).toEqual([false, true, true, true])
   expect(draw({ tick: 0, isOpen: true, jump: 0 }).join()).toMatch(/G/)
+  const stretches = Array.from({ length: 20 }, (_, tick) => stretchOf({ tick, isOpen: false, jump: 0 }))
+  expect([stretches[0], stretches[19]]).toEqual([0, 0]) // itself at rest
+  expect([Math.min(...stretches) < -0.05, Math.max(...stretches) > 0.04]).toEqual([true, true])
+  // It never freezes: within any second, something moves. The nap's z's count.
+  for (const isOpen of [false, true]) {
+    for (let from = 0; from < 480; from += 15) {
+      expect(new Set(Array.from({ length: 15 }, (_, i) => draw({ tick: from + i, isOpen, jump: 0 }).join())).size > 1).toBe(true)
+    }
+  }
   expect(/G/.test(still)).toBe(false)
   expect(draw({ tick: 0, isOpen: false, jump: 15 }).at(-1)).toBe('.'.repeat(WIDTH))
 })

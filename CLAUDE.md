@@ -10,7 +10,7 @@
 | `hooks/french.ts` | the French, by hand | a new lesson up to B1 needs its line here |
 | `hooks/register.tsx` | the band above the prompt | thin: no choice of lesson here; the desktop app has its own layout |
 | `hooks/icon.tsx` | the desktop app's fox, on screen | runs apart from the hooks: it can only post messages |
-| `hooks/fox.ts` | the fox's pixels: wink, hop, magnifying glass, jump | one letter per pixel, no Claude Code in it |
+| `hooks/fox.ts` | the fox's pixels and what it does at each moment | one letter per pixel, no Claude Code in it |
 
 Commands: `go vet ./... && go test ./...`, `claude plugin validate . && claude plugin test .`, `go build -o flow-english-teacher .`, `claude --plugin-dir "$PWD"`.
 

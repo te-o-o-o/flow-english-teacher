@@ -1,6 +1,6 @@
 import type { ClientModule } from 'claude-code'
 
-import { HEIGHT, INKS, JUMP_TICKS, TICK_MS, WIDTH, draw } from './fox'
+import { HEIGHT, INKS, JUMP_TICKS, TICK_MS, WIDTH, draw, stretchOf } from './fox'
 import type { Moment } from './fox'
 
 // The desktop app's way in: the fox, perched on the message box. A Client, because
@@ -10,6 +10,7 @@ import type { Moment } from './fox'
 // A cell of the app is 2.25 times as tall as it is wide, so these make square pixels.
 const DOWN = 0.15
 const ACROSS = DOWN * 2.25
+const FEET = 8 // the column between them
 export const COLUMNS = WIDTH * ACROSS
 export const ROWS = HEIGHT * DOWN
 
@@ -41,7 +42,7 @@ export const Icon: ClientModule<Props, string> = ({ isOpen, streak }, surface) =
         fresh.tick += 1
         fresh.jump = Math.max(0, fresh.jump - 1)
       }
-      const now = draw(fresh).join()
+      const now = `${stretchOf(fresh)} ${draw(fresh).join()}`
       if (now !== surface.state) surface.setState(now)
     })
   }
@@ -49,16 +50,19 @@ export const Icon: ClientModule<Props, string> = ({ isOpen, streak }, surface) =
   if (isOpen && streak > life.streak && !surface.isMotionReduced) life.jump = JUMP_TICKS
   Object.assign(life, { isOpen, streak })
 
+  // Around the feet, so they stay on the message box.
+  const stretch = stretchOf(life)
+  const [wide, tall] = [ACROSS * (1 - stretch), DOWN * (1 + stretch)]
   return (
     <Box width={COLUMNS} height={ROWS}>
       {draw(life).flatMap((row, y) =>
         [...row.matchAll(/([A-Z])\1*/g)].map(({ 0: run, index }) => (
           <Box
             position="absolute"
-            left={index * ACROSS}
-            top={y * DOWN}
-            width={run.length * ACROSS + HAIR}
-            height={DOWN + HAIR}
+            left={FEET * ACROSS + (index - FEET) * wide}
+            top={ROWS - (HEIGHT - y) * tall}
+            width={run.length * wide + HAIR}
+            height={tall + HAIR}
             backgroundColor={INKS[run[0] ?? ''] ?? '#000000'}
           />
         )),
