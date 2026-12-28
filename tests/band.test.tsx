@@ -246,3 +246,41 @@ test('another language is translated once, then kept', async ($, on) => {
     expect(calls).toBe(4)
   }
 })
+
+test('the fox holds still where less motion is asked for, until it is woken', async ($, on) => {
+  mock.store(on)
+  on('process.run', () => ({ value: { exitCode: 0, stdout: B1, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  const band = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const icon = await $.ui.mount({
+    plugin: BAND.plugin,
+    component: 'BesidePrompt',
+    surface: 'desktop',
+    props: { maxColumns: 6, floatRows: 10, floatColumns: 112, isWorking: false, view: {} },
+  })
+  const seen = async () => {
+    const poses = new Set<string>()
+    for (let i = 0; i < 12; i++) {
+      poses.add(JSON.stringify((await icon.findAll({ type: 'Box', in: 'icon' })).map(b => b.props)))
+      await icon.advance(210)
+    }
+    return poses.size
+  }
+  await icon.pointer({ type: 'down', x: 1, y: 2, button: 'left' })
+  expect(await band.find({ key: 'fox' })).toBeUndefined() // it moves already: nothing to ask
+  expect((await seen()) > 1).toBe(true)
+
+  await icon.setMotionReduced(true)
+  await icon.advance(210)
+  expect(await seen()).toBe(1)
+  expect((await band.find({ key: 'fox' }))?.text).toMatch(/Wake/)
+  await band.press({ key: 'fox' })
+  expect((await seen()) > 1).toBe(true)
+
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  expect((await band.find({ key: 'fox' }))?.text).toMatch(/Calm/) // kept
+  await band.press({ key: 'fox' })
+  await icon.advance(210)
+  expect(await seen()).toBe(1)
+})

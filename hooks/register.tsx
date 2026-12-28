@@ -19,12 +19,15 @@ const score = atom({ plugin: 'flow-english-teacher', key: 'score' } as const, NO
 const typed = atom({ plugin: 'flow-english-teacher', key: 'typed' } as const, null)
 const mode = atom({ plugin: 'flow-english-teacher', key: 'mode' } as const, 'mix')
 const seen = atom({ plugin: 'flow-english-teacher', key: 'seen' } as const, [])
+const isStill = atom({ plugin: 'flow-english-teacher', key: 'isStill' } as const, false)
+const moves = atom({ plugin: 'flow-english-teacher', key: 'moves' } as const, false)
 const words = atom({ plugin: 'flow-english-teacher', key: 'words' } as const, {})
 
 // In $.store, kept across sessions.
 const LEARNED = 'learned' // lessons marked "Got it"
 const MODE = 'mode'
 const SCORE = 'score'
+const MOVES = 'moves' // the fox was woken, though the system asks for less motion
 const WORDS = 'words:' // + a language: its lessons, translated
 
 // Theme keys, not raw colours: they stay readable on a light terminal.
@@ -98,6 +101,8 @@ export const register: Register = on => {
     await update($, mode, () => MODES.find(m => m === kept) ?? 'mix')
     const points = await storedScore($)
     await update($, score, () => points)
+    const woken = (await $.store.get(MOVES)) === true
+    await update($, moves, () => woken)
     const language = parseLanguage(await summary($))
     const ready = byHand(language) ?? ((await $.store.get(WORDS + language)) as Record<string, Words> | null | undefined) ?? {}
     await update($, words, () => ready)
@@ -123,7 +128,7 @@ export const register: Register = on => {
     return (
       <Box width={0} height={0}>
         <Box position="absolute" anchor="above" bottom={0} left={2 - width} width={COLUMNS} height={ROWS}>
-          <Client key="icon" module="./icon.tsx" width={COLUMNS} height={ROWS} props={{ isOpen: await read($, isUnfolded), streak: (await read($, score)).streak }} />
+          <Client key="icon" module="./icon.tsx" width={COLUMNS} height={ROWS} props={{ isOpen: await read($, isUnfolded), streak: (await read($, score)).streak, moves: await read($, moves) }} />
         </Box>
       </Box>
     )
@@ -133,7 +138,9 @@ export const register: Register = on => {
     if (e.data === 'toggle') {
       await update($, isUnfolded, open => !open)
     } else {
+      const still = (e.data as { isStill?: unknown } | null)?.isStill === true
       await update($, hasIcon, () => true)
+      await update($, isStill, () => still)
     }
     return next(e)
   })
@@ -200,6 +207,15 @@ export const register: Register = on => {
       <Input key="answer" placeholder="→ type your answer" submitLabel="check" onSubmit={check} />
     )
 
+    const isWoken = await read($, moves)
+    const wake = async () => {
+      await $.store.set(MOVES, !isWoken)
+      await update($, moves, () => !isWoken)
+    }
+    // Only where the system asks for less motion: elsewhere the fox moves by itself.
+    const fox = isDesktop && (await read($, isStill)) && (
+      <Button key="fox" label={isWoken ? 'Calm the fox' : 'Wake the fox'} dimColor onPress={wake} />
+    )
     const points = await read($, score)
     const marks = [grade(points), points.streak > 1 ? `${points.streak} in a row` : ''].filter(Boolean).join(' · ')
 
@@ -233,6 +249,7 @@ export const register: Register = on => {
             </Button>
             {field}
             <Button key="mode" label={shown} dimColor onPress={pickMode} />
+            {fox}
             <Text size="caption" dimColor>{marks}</Text>
             <Button key="fold" label="Hide" dimColor onPress={() => update($, isUnfolded, () => false)} />
           </Box>
@@ -302,6 +319,7 @@ export const register: Register = on => {
         <Button key="next" label="Next" hotkey="n" onPress={another} />
         <Button key="close" label="Close" hotkey="c" role="dismiss" onPress={close} />
         <Button key="mode" label={shown} hotkey="m" dimColor onPress={pickMode} />
+        {fox}
       </Box>
     )
 
