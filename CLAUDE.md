@@ -9,6 +9,7 @@
 | `hooks/language.ts` | puts the lessons up to B1 in the learner's language | asks a model once per language, never at a click |
 | `hooks/french.ts` | the French, by hand | a new lesson up to B1 needs its line here |
 | `hooks/register.tsx` | the band above the prompt | thin: no choice of lesson here; the desktop app has its own layout |
+| `hooks/face.ts` | the terminal's fox, a PNG per pose | made from `docs/face.svg`, not by hand |
 | `hooks/remarks.ts` | what the fox says | easy English, jokes about itself only |
 | `hooks/icon.tsx` | the desktop app's fox, on screen | runs apart from the hooks: it can only post messages |
 | `hooks/fox.ts` | the fox's pixels and what it does at each moment | one letter per pixel, no Claude Code in it |
@@ -20,3 +21,5 @@ Commit scopes: `rules`, `lessons`, `level`, `band`.
 Trap: the footer shape is defined in both `rules.md` and the `footer` regexp in `main.go`. Change them together.
 
 Trap: `lessons.ts` parses what `flow-english-teacher` prints (`summary` in `main.go`), and its tags must be listed in `rules.md`. Each example marks what a quiz hides as `{answer|hint}`.
+
+Trap: a live test must leave Claude Code with ctrl+c twice. Killed too early, twice, Claude Code decides fullscreen fails on this machine and turns it off (`/tui fullscreen` brings it back).

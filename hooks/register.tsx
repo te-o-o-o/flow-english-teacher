@@ -1,6 +1,8 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
+import { FACES, FILMS } from './face'
+import type { Mood } from './face'
 import { COLUMNS, ROWS } from './icon'
 import { byHand, inWords, missing, parseLanguage, readWords, request } from './language'
 import type { Words } from './language'
@@ -88,6 +90,34 @@ async function translate($: EngineInterface, language: string, kept: Record<stri
   )
 }
 
+// Swaps the terminal's picture without a redraw. A call starts the film of the moment over,
+// so an answer is met at once; the run before it stops by itself.
+let film = 0
+let site = 'above-prompt'
+
+async function play($: EngineInterface, run = ++film, step = 0): Promise<void> {
+  const frames = FILMS[await moodOf($)]
+  const at = Math.min(step, frames.length - 1)
+  const frame = frames[at]
+  if (run !== film || frame === undefined) {
+    return
+  }
+  const [face, ms] = frame
+  await $.ui.blit({ requestId: site, key: 'face', source: { png: FACES[face] } }).catch(() => {}) // not drawn just now
+  const next = at < frames.length - 1 ? at + 1 : frames === FILMS.calm ? 0 : at
+  $.clock.after(ms, () => void play($, run, next).catch(() => {}))
+}
+
+async function moodOf($: EngineInterface): Promise<Mood> {
+  const given = await read($, typed)
+  const id = await read($, lesson)
+  const now = lessons.find(l => l.id === id)
+  if (!given || now === undefined || !(await read($, isOpen))) {
+    return 'calm'
+  }
+  return isRight(given, cloze(now.example).answer) ? 'glad' : 'sad'
+}
+
 async function advance($: EngineInterface) {
   const next = pick(parseLearner(await summary($)), await learned($), await read($, seen))
   const quiz = asQuiz(await read($, mode))
@@ -112,6 +142,9 @@ export const register: Register = on => {
     const ready = byHand(language) ?? ((await $.store.get(WORDS + language)) as Record<string, Words> | null | undefined) ?? {}
     await update($, words, () => ready)
     await advance($)
+    if (e.surface === 'terminal' && e.isInteractive) {
+      void play($).catch(() => {})
+    }
     if (byHand(language) === undefined && missing(ready).length > 0 && e.isInteractive) {
       $.clock.after(1, () => void translate($, language, ready).catch(() => {})) // the session does not wait for it
     }
@@ -174,6 +207,9 @@ export const register: Register = on => {
         const points = addAnswer(await storedScore($), isRight(said, answer))
         await $.store.set(SCORE, points)
         await update($, score, () => points)
+        if (!isDesktop) {
+          void play($).catch(() => {})
+        }
       }
     }
     // The person just pressed a button in the band: hand the keys to the field.
@@ -234,13 +270,21 @@ export const register: Register = on => {
     }
 
     const opened = await read($, isOpen)
+    site = e.requestId
+    const { Image } = $.ui.resolve(e)
+    const first = FILMS[await moodOf($)][0]?.[0] ?? 'open'
+    const face = (
+      <Box width={3} flexShrink={0}>
+        <Image key="face" source={{ png: FACES[first] }} columns={2} rows={1} alt="●" />
+      </Box>
+    )
     if (!isDesktop && !opened) {
       return (
         <Box gap="sm" flexWrap="wrap">
           <Button key="open" plain onPress={() => setOpen(true)}>
             {/* In a Box, or the terminal inverts the whole sentence under the pointer. */}
             <Box>
-              <Text color={color}>● </Text>
+              {face}
               {quiz ? question : (
                 <Text>
                   <Text color={color} bold>{now.title}</Text>
@@ -373,11 +417,13 @@ export const register: Register = on => {
 
     return (
       <Box flexDirection="column">
-        <Text>
-          <Text color={color}>● </Text>
-          <Text color={color} bold>{now.title}</Text>
-          <Text dimColor>  {now.kind} · {now.level}{verdict && ` · ${marks}`}</Text>
-        </Text>
+        <Box>
+          {face}
+          <Text>
+            <Text color={color} bold>{now.title}</Text>
+            <Text dimColor>  {now.kind} · {now.level}{verdict && ` · ${marks}`}</Text>
+          </Text>
+        </Box>
         <Text>{now.meaning}</Text>
         <Text>
           {verdict}

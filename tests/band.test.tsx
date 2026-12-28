@@ -1,5 +1,6 @@
 import { expect, mock, test } from 'claude-code/testing'
 
+import { FACES } from '../hooks/face'
 import { HEIGHT, JUMP_TICKS, WIDTH, draw, stretchOf } from '../hooks/fox'
 import { french } from '../hooks/french'
 import { inWords, missing, readWords } from '../hooks/language'
@@ -294,4 +295,31 @@ test('the fox moves by default, and can be calmed where less motion is asked for
   expect((await band.find({ key: 'fox' }))?.text).toMatch(/Wake/) // kept
   await band.press({ key: 'fox' })
   expect((await seen()) > 1).toBe(true)
+})
+
+test('the fox of the terminal blinks, hops, and reacts to an answer', async ($, on) => {
+  mock.store(on, { mode: 'quiz' })
+  const clock = mock.clock(on)
+  const seen: string[] = []
+  on('ui.blit', (_, e) => {
+    const png = 'source' in e && 'png' in e.source ? e.source.png : ''
+    seen.push(Object.entries(FACES).find(([, face]) => face === png)?.[0] ?? '?')
+    return { value: {} }
+  })
+  on('process.run', () => ({ value: { exitCode: 0, stdout: B1, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  for (const ms of [2600, 60, 90, 60, 1400, 90, 60]) await clock.advance(ms)
+  expect(seen).toEqual(['open', 'half', 'shut', 'half', 'open', 'squash', 'rise', 'top'])
+
+  const asked = (await ui.find({ key: 'open' }))?.text ?? ''
+  const right = lessons.map(l => cloze(l.example)).find(c => asked.includes(`${c.before}______ (${c.hint})${c.after}`))
+  await ui.input({ key: 'answer', text: right?.answer ?? '' })
+  await clock.advance(80)
+  expect(seen.slice(-2)).toEqual(['crouch', 'leftup'])
+  await ui.press({ key: 'next' })
+  await ui.input({ key: 'answer', text: 'nonsense' })
+  await clock.advance(200)
+  expect(seen.slice(-2)).toEqual(['shut', 'sad'])
 })

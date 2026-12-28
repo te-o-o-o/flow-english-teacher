@@ -15,6 +15,7 @@
 - The desktop app frames anything above the prompt across the whole width, so the folded teacher is an icon that floats from the `BesidePrompt` cell. That place takes no picture, so it is drawn in pixels, a Box per run.
 - The fox moves even where the system asks for less motion: a still fox looked like a bug. "Calm the fox" is drawn only there, and is kept.
 - In the desktop app a field is drawn without a button when it has no `submitLabel`, so it can sit inside a sentence.
+- A pixel fox was tried in the terminal, 12 then 8 columns wide: too big and too coarse, since a character is two pixels at best. So there it is a real picture, two columns wide, in terminals that show them (kitty, Ghostty, iTerm2 in fullscreen), swapped to blink. Claude Code 2.1.358 does not know herdr's name (`libghostty`) and draws the dot there, unless `CLAUDE_CODE_FORCE_TERMINAL_IMAGES=1` (anthropics/claude-code#101306). Checked with herdr 0.9.5.
 - "Got it" is kept by Claude Code's plugin store, not in the log.
 
 ## Verified

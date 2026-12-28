@@ -30,6 +30,8 @@ Write to Claude as usual. Say "stop correcting me" to pause it for the session.
 
 The line shows either the lesson's title or a sentence to complete. The button at its right picks which: `mix` (both, at random), `lesson` or `quiz`. Your choice is kept.
 
+In the terminal, a tiny fox opens the line. It blinks, and reacts to your answers, where the terminal shows pictures (Ghostty, kitty, iTerm2); elsewhere it is a dot. Inside herdr, start Claude Code with `CLAUDE_CODE_FORCE_TERMINAL_IMAGES=1`.
+
 In the desktop app, you write in the gap of the sentence, and the fox reviews your answer. **Show me** gives up, **I know this one** never shows it again.
 
 In the terminal, for a quiz, click `→ type your answer`, type it and press Enter: capitals, punctuation and contractions do not matter. Clicking the sentence gives up and shows the answer. Your grade covers your last 10 answers; giving up does not count.
