@@ -1,34 +1,34 @@
-// The owl, drawn in letters: one per pixel, '.' for nothing. No Claude Code here, so a
+// The fox, drawn in letters: one per pixel, '.' for nothing. No Claude Code here, so a
 // test or a preview can draw any moment of it.
 export const WIDTH = 18
-export const HEIGHT = 22 // 16 for the owl, the rest is room to jump
+export const HEIGHT = 22 // 16 for the fox, the rest is room to jump
 const JUMP = 5
 
 export const INKS: Record<string, string> = {
-  C: '#5f8ca3', T: '#d8b45a', B: '#97795a', L: '#d3bd9a', W: '#f1ece2', K: '#262425', O: '#cf9350', G: '#b9c4c9', H: '#7a5c3e',
+  O: '#bf7a4b', W: '#f1ece2', K: '#262425', C: '#5f8ca3', G: '#b9c4c9', H: '#7a5c3e',
 }
 
-const OWL = [
-  '.......CC.......',
-  '.....CCCCCC.....',
-  '..CCCCCCCCCCCC..',
-  '.....CCCCCC..T..',
-  '...BBCCCCCCBBT..',
-  '..BBBBBBBBBBBT..',
-  '..BWWWWBBWWWWB..',
-  '..BWWWWBBWWWWB..',
-  '..BWWWWOOWWWWB..',
-  '..BWWWWOOWWWWB..',
-  '..BBBBLLLLBBBB..',
-  '..BBBLLLLLLBBB..',
-  '..BBBLLLLLLBBB..',
-  '..BBBBLLLLBBBB..',
-  '...BBBBBBBBBB...',
-  '....OO....OO....',
+const FOX = [
+  '................',
+  '..O..........O..',
+  '..OO........OO..',
+  '..OKO......OKO..',
+  '..OOOOOOOOOOOO..',
+  '..OOOOOOOOOOOO..',
+  '..OOOOOOOOOOOO..',
+  '..OOOOOOOOOOOO..',
+  '..OOOOOOOOOOOO..',
+  '..WWOOOOOOOOWW..',
+  '..WWWWOKKOWWWW..',
+  '...WWWWWWWWWW...',
+  '....WWWWWWWW....',
+  '...CCCCCCCCCC...',
+  '....OOWWWWCC....',
+  '....HH....HH....',
 ]
 const PUPIL = ['KK', 'KK']
-const SHUT = ['BBBB', 'BBBB', 'KKKK', 'BBBB']
-const HAPPY = ['BBBB', 'BKKB', 'KBBK', 'BBBB']
+const SHUT = ['KKKK']
+const HAPPY = ['.KK.', 'K..K']
 const LENS = [
   '..GGG....',
   '.GWWWG...',
@@ -52,7 +52,7 @@ export type Moment = { tick: number; isOpen: boolean; jump: number } // jump: ti
 export function draw({ tick, isOpen, jump }: Moment): string[] {
   const rows = Array.from({ length: HEIGHT }, () => Array<string>(WIDTH).fill('.'))
   const hop = Math.round(JUMP * Math.abs(Math.sin((jump / JUMP_TICKS) * 2 * Math.PI)))
-  const top = HEIGHT - OWL.length - hop
+  const top = HEIGHT - FOX.length - hop
   const stamp = (x: number, y: number, picture: string[]) =>
     picture.forEach((line, dy) => {
       ;[...line].forEach((ink, dx) => {
@@ -61,14 +61,14 @@ export function draw({ tick, isOpen, jump }: Moment): string[] {
       })
     })
 
-  stamp(0, 0, OWL)
+  stamp(0, 0, FOX)
   if (jump > 0) {
-    stamp(3, 6, HAPPY)
-    stamp(9, 6, HAPPY)
+    stamp(3, 7, HAPPY)
+    stamp(9, 7, HAPPY)
     return rows.map(row => row.join(''))
   }
   const look = isOpen ? (LOOKS[Math.floor(tick / 12) % LOOKS.length] ?? 0) : 0
-  if (tick % WINK_EVERY >= WINK_EVERY - 4) stamp(3, 6, SHUT)
+  if (tick % WINK_EVERY >= WINK_EVERY - 4) stamp(3, 8, SHUT)
   else stamp(4 + look, 7, PUPIL)
   if (isOpen) {
     stamp(8, 4, LENS)

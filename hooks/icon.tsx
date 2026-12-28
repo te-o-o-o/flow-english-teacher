@@ -1,9 +1,9 @@
 import type { ClientModule } from 'claude-code'
 
-import { HEIGHT, INKS, JUMP_TICKS, TICK_MS, WIDTH, draw } from './owl'
-import type { Moment } from './owl'
+import { HEIGHT, INKS, JUMP_TICKS, TICK_MS, WIDTH, draw } from './fox'
+import type { Moment } from './fox'
 
-// The desktop app's way in: the owl, perched on the message box. A Client, because
+// The desktop app's way in: the fox, perched on the message box. A Client, because
 // nothing else drawn there can be clicked; one Box per run of pixels, because the app
 // takes no picture there (busy-clawd, MIT, showed that this works).
 

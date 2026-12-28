@@ -7,8 +7,8 @@
 | `hooks/hooks.json` | wires the hooks and the band | |
 | `hooks/lessons.ts` | the lessons, and which comes next | French up to B1, English after |
 | `hooks/register.tsx` | the band above the prompt | thin: no choice of lesson here; the desktop app has its own layout |
-| `hooks/icon.tsx` | the desktop app's owl, on screen | runs apart from the hooks: it can only post messages |
-| `hooks/owl.ts` | the owl's pixels: wink, magnifying glass, jump | one letter per pixel, no Claude Code in it |
+| `hooks/icon.tsx` | the desktop app's fox, on screen | runs apart from the hooks: it can only post messages |
+| `hooks/fox.ts` | the fox's pixels: wink, magnifying glass, jump | one letter per pixel, no Claude Code in it |
 
 Commands: `go vet ./... && go test ./...`, `claude plugin validate . && claude plugin test .`, `go build -o flow-english-teacher .`, `claude --plugin-dir "$PWD"`.
 

@@ -1,6 +1,6 @@
 import { expect, mock, test } from 'claude-code/testing'
 
-import { HEIGHT, JUMP_TICKS, WIDTH, draw } from '../hooks/owl'
+import { HEIGHT, JUMP_TICKS, WIDTH, draw } from '../hooks/fox'
 import { NO_SCORE, addAnswer, cloze, grade, isRight, lessons, parseLearner, pick } from '../hooks/lessons'
 
 const BAND = {
@@ -168,7 +168,7 @@ test('once its icon shows, the desktop app keeps the band empty until a click', 
   await icon.pointer({ type: 'down', x: 1, y: 2, button: 'left' })
   expect(await band.find({ key: 'mode' })).toBeUndefined()
 
-  // A right answer makes the owl leave the box, then land again.
+  // A right answer makes the fox leave the box, then land again.
   const feet = async () => Math.max(...(await icon.findAll({ type: 'Box', in: 'icon' })).map(b => Number(b.props.top ?? 0)))
   const ground = await feet()
   await icon.pointer({ type: 'down', x: 1, y: 2, button: 'left' })
@@ -182,7 +182,7 @@ test('once its icon shows, the desktop app keeps the band empty until a click', 
   expect(await feet()).toBe(ground)
 })
 
-test('the owl keeps its size, winks, reads with a glass when open, and jumps', () => {
+test('the fox keeps its size, winks, reads with a glass when open, and jumps', () => {
   const still = draw({ tick: 0, isOpen: false, jump: 0 }).join()
   for (const isOpen of [false, true]) {
     for (let tick = 0; tick < 160; tick++) {

@@ -79,7 +79,7 @@ export const register: Register = on => {
   })
 
   // The desktop app frames whatever is above the prompt, across its whole width. So the
-  // way in is an owl on the message box's left end, and the band stays empty until it is opened.
+  // way in is a fox on the message box's left end, and the band stays empty until it is opened.
   on('ui.render', { component: 'BesidePrompt' }, async ($, e, next) => {
     const id = await read($, lesson)
     const now = lessons.find(l => l.id === id)
