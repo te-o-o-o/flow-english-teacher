@@ -210,13 +210,16 @@ export const register: Register = on => {
       return (
         <Box gap="sm" flexWrap="wrap">
           <Button key="open" plain onPress={() => setOpen(true)}>
-            <Text color={color}>● </Text>
-            {quiz ? question : (
-              <Text>
-                <Text color={color} bold>{now.title}</Text>
-                <Text dimColor>  {now.kind}</Text>
-              </Text>
-            )}
+            {/* In a Box, or the terminal inverts the whole sentence under the pointer. */}
+            <Box>
+              <Text color={color}>● </Text>
+              {quiz ? question : (
+                <Text>
+                  <Text color={color} bold>{now.title}</Text>
+                  <Text dimColor>  {now.kind}</Text>
+                </Text>
+              )}
+            </Box>
           </Button>
           {field}
           <Button key="mode" label={shown} dimColor onPress={pickMode} />
