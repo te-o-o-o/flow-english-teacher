@@ -214,8 +214,8 @@ export function parseLearner(text: string): Learner {
 }
 
 // The lessons of repeated mistakes first, then those nearest the learner's level.
-export function pick(learner: Learner, learned: string[], seen: string[], random = Math.random): Lesson | null {
-  const left = lessons.filter(l => !learned.includes(l.id))
+export function pick(learner: Learner, learned: string[], seen: string[], random = Math.random, all = lessons): Lesson | null {
+  const left = all.filter(l => !learned.includes(l.id))
   const fresh = left.filter(l => !seen.includes(l.id))
   const pool = fresh.length > 0 ? fresh : left
   const rank = (l: Lesson) =>

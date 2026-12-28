@@ -10,6 +10,7 @@
 | `hooks/french.ts` | the French, by hand | a new lesson up to B1 needs its line here |
 | `hooks/register.tsx` | the band above the prompt | thin: no choice of lesson here; the desktop app has its own layout |
 | `hooks/face.ts` | the terminal's fox, a PNG per pose | made from `docs/face.svg`, not by hand |
+| `hooks/talk.ts` | asks for a lesson about the conversation, and checks what comes back | nothing private may be kept |
 | `hooks/remarks.ts` | what the fox says | easy English, jokes about itself only |
 | `hooks/icon.tsx` | the desktop app's fox, on screen | runs apart from the hooks: it can only post messages |
 | `hooks/fox.ts` | the fox's pixels and what it does at each moment | one letter per pixel, no Claude Code in it |

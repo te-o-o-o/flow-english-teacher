@@ -36,6 +36,8 @@ In the desktop app, you write in the gap of the sentence, and the fox reviews yo
 
 In the terminal, for a quiz, click `→ type your answer`, type it and press Enter: capitals, punctuation and contractions do not matter. Common synonyms count too, but not the hint itself. Clicking the sentence gives up and shows the answer. Your grade covers your last 10 answers; giving up does not count.
 
+Now and then, a lesson comes from your conversation: the English you would need to say what you just wrote. The fox shows a **!**, or the line a **✦ From your chat** button: click it. These lessons stay on your computer and come back as quizzes. Claude Haiku writes them from your last message and the start of the answer, at most one every few messages; it counts a little in your usage. To turn it off, set **Lessons from the conversation** to false in the plugin's settings.
+
 Click the line to open the lesson: **Got it** never shows it again, **Next** picks another, **Close** folds it. From the keyboard: `ctrl+x` `tab`, then `g`, `n`, `c`, or `m` for the mode once it is open.
 
 `./flow-english-teacher` prints your level and recurring mistakes. The log is `flow-english-teacher/log.jsonl` in your user config folder (`~/Library/Application Support` on macOS); set `FLOW_ENGLISH_TEACHER_DIR` to move it, delete it to start over.

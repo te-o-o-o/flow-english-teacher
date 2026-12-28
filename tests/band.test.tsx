@@ -6,6 +6,7 @@ import { french } from '../hooks/french'
 import { inWords, missing, readWords } from '../hooks/language'
 import { APPROVED, CHANGES, SHOWN } from '../hooks/remarks'
 import { NO_SCORE, addAnswer, cloze, grade, isExact, isRight, lessons, parseLearner, pick } from '../hooks/lessons'
+import { readTalk } from '../hooks/talk'
 
 const BAND = {
   plugin: 'flow-english-teacher',
@@ -334,4 +335,58 @@ test('the fox of the terminal blinks, hops, and reacts to an answer', async ($, 
   await ui.input({ key: 'answer', text: 'nonsense' })
   await clock.advance(200)
   expect(seen.slice(-2)).toEqual(['shut', 'sad'])
+})
+
+const TALK = { kind: 'phrasal verb', title: 'stand out', meaning: 'Se remarquer.', example: "It doesn't {stand out|se remarquer} in the corner.", also: ['be noticeable'], tip: 'Pas « visible ».' }
+
+test('a lesson from the conversation is kept only in the right shape, with nothing private', () => {
+  const read = (change: object) => readTalk(JSON.stringify({ ...TALK, ...change }), 'B1')
+  expect(read({})?.id).toBe('talk:stand out')
+  expect(readTalk('null', 'B1')).toBe(null)
+  expect(read({ kind: 'joke' })).toBe(null)
+  expect(read({ example: 'No gap here.' })).toBe(null)
+  expect(read({ example: '{One|un} and {two|deux}.' })).toBe(null)
+  expect(read({ example: 'It does not {stand out|to stand out} here.' })).toBe(null) // the hint gives it away
+  expect(read({ example: 'Write to {bob@example.com|Bob} now.' })).toBe(null)
+  expect(read({ example: 'Open {/Users/bob/key|le fichier} now.' })).toBe(null)
+  expect(read({ example: 'We ship {CI/CD|la CI} today.' })).toBeDefined()
+})
+
+test('the fox calls when the conversation gives a lesson, and shows it on a click', async ($, on) => {
+  mock.store(on)
+  let asked = 0
+  on('process.run', () => ({ value: { exitCode: 0, stdout: B1, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('prompt.submit', (_, e) => ({ text: e.text }))
+  on('turn.complete', (_, e) => ({ text: e.answer }))
+  on('model.complete', () => {
+    asked++
+    return { value: { isAnswered: true, text: JSON.stringify(TALK), usage: { input_tokens: 1, output_tokens: 1, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } } }
+  })
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  const band = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const icon = await $.ui.mount({
+    plugin: BAND.plugin,
+    component: 'BesidePrompt',
+    surface: 'desktop',
+    props: { maxColumns: 6, floatRows: 10, floatColumns: 112, isWorking: false, view: {} },
+  })
+  const calls = async () => (await icon.findAll({ type: 'Box', in: 'icon' })).some(b => b.props.backgroundColor === '#d8b45a')
+  const say = async (text: string) => {
+    await $.prompt.submit({ text, wait: false, origin: { kind: 'human' } } as never)
+    await $.turn.complete({ answer: 'Done.', durationMs: 1, isAborted: false, turnId: 't', reason: 'answer' })
+    await icon.advance(80)
+  }
+  await say('ok super')
+  expect(asked).toBe(0) // too short to teach anything
+  await say("elle est en bas à droite, c'est pas très voyant")
+  expect(asked).toBe(1)
+  expect(await calls()).toBe(true)
+  await say("encore une phrase assez longue pour ça")
+  expect(asked).toBe(1) // one at a time
+
+  await icon.pointer({ type: 'down', x: 1, y: 2, button: 'left' })
+  expect(await band.find({ type: 'Text', text: /^stand out$/ })).toBeDefined()
+  await icon.advance(80)
+  expect(await calls()).toBe(false)
 })

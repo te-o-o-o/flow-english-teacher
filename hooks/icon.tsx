@@ -18,16 +18,16 @@ export const ROWS = HEIGHT * DOWN
 const HAIR = 0.003
 
 // `moves`: false once the person calmed the fox, where their system asks for less motion.
-type Props = { isOpen: boolean; streak: number; moves: boolean }
+type Props = { isOpen: boolean; streak: number; moves: boolean; isCalling: boolean }
 
 // Kept beside the surface, whose own state is only what was last drawn.
 const lives = new WeakMap<object, Moment & { streak: number; moves: boolean }>()
 
-export const Icon: ClientModule<Props, string> = ({ isOpen, streak, moves }, surface) => {
+export const Icon: ClientModule<Props, string> = ({ isOpen, streak, moves, isCalling }, surface) => {
   const { Box } = surface.elements
   let life = lives.get(surface)
   if (life === undefined) {
-    const fresh = { tick: 0, isOpen, jump: 0, streak, moves }
+    const fresh = { tick: 0, isOpen, jump: 0, streak, moves, isCalling }
     life = fresh
     lives.set(surface, fresh)
     // A render hook may not write state, so the icon itself tells that it shows.
@@ -54,7 +54,7 @@ export const Icon: ClientModule<Props, string> = ({ isOpen, streak, moves }, sur
   }
   // One more right answer. Folded, it is only the saved score being read at the start.
   if (isOpen && streak > life.streak && (moves || !surface.isMotionReduced)) life.jump = JUMP_TICKS
-  Object.assign(life, { isOpen, streak, moves })
+  Object.assign(life, { isOpen, streak, moves, isCalling })
 
   // Around the feet, so they stay on the message box.
   const stretch = stretchOf(life)

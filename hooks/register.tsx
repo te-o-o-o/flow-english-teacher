@@ -8,6 +8,7 @@ import { byHand, inWords, missing, parseLanguage, readWords, request } from './l
 import type { Words } from './language'
 import { MODES, NO_SCORE, addAnswer, cloze, grade, isExact, isRight, lessons, parseLearner, pick } from './lessons'
 import type { Kind, Lesson, Mode, Score } from './lessons'
+import { readTalk, requestTalk } from './talk'
 import { APPROVED, CHANGES, LESSON, SHOWN, remark } from './remarks'
 
 // One line above the prompt, a lesson's title or a sentence to complete; a click
@@ -24,6 +25,8 @@ const mode = atom({ plugin: 'flow-english-teacher', key: 'mode' } as const, 'mix
 const seen = atom({ plugin: 'flow-english-teacher', key: 'seen' } as const, [])
 const isStill = atom({ plugin: 'flow-english-teacher', key: 'isStill' } as const, false)
 const moves = atom({ plugin: 'flow-english-teacher', key: 'moves' } as const, true)
+const talk = atom({ plugin: 'flow-english-teacher', key: 'talk' } as const, [])
+const waiting = atom({ plugin: 'flow-english-teacher', key: 'waiting' } as const, null)
 const words = atom({ plugin: 'flow-english-teacher', key: 'words' } as const, {})
 
 // In $.store, kept across sessions.
@@ -31,6 +34,7 @@ const LEARNED = 'learned' // lessons marked "Got it"
 const MODE = 'mode'
 const SCORE = 'score'
 const MOVES = 'moves' // false: the person calmed the fox
+const TALK = 'talk' // the lessons drawn from the conversations
 const WORDS = 'words:' // + a language: its lessons, translated
 
 // Theme keys, not raw colours: they stay readable on a light terminal.
@@ -90,6 +94,48 @@ async function translate($: EngineInterface, language: string, kept: Record<stri
   )
 }
 
+const QUIET = 3 // messages between two lessons from the conversation: a hint, not a nuisance
+const KEPT = 100
+
+// Never waited for: the conversation goes on, and the lesson comes when it is ready.
+async function listen($: EngineInterface, said: string, answer: string): Promise<boolean> {
+  const about = await summary($)
+  const past = await read($, talk)
+  const { level } = parseLearner(about)
+  const prompt = requestTalk(parseLanguage(about), level, said, answer, past.slice(-30).map(l => l.title))
+  const reply = await $.model.complete({ model: 'haiku', prompt, maxTokens: 2000, timeoutMs: 60_000 })
+  // Its level is the person's own, within those of the lessons.
+  const heard = reply.isAnswered ? readTalk(reply.text, level === 'A1' ? 'A2' : level === 'C2' ? 'C1' : (level as Lesson['level'])) : null
+  if (heard === null || past.some(l => l.id === heard.id)) {
+    return false
+  }
+  // From the store: another session may have added some.
+  const all = [...(await storedTalk($)).filter(l => l.id !== heard.id), heard].slice(-KEPT)
+  await $.store.set(TALK, all)
+  await update($, talk, () => all)
+  await update($, waiting, () => heard.id)
+  return true
+}
+
+async function storedTalk($: EngineInterface): Promise<Lesson[]> {
+  const value = await $.store.get(TALK)
+  return Array.isArray(value) ? (value as Lesson[]) : []
+}
+
+// The new lesson takes the band, open: it is a lesson first, a quiz another day.
+async function answerCall($: EngineInterface) {
+  const id = await read($, waiting)
+  if (id === null) {
+    return
+  }
+  await update($, waiting, () => null)
+  await update($, isQuiz, () => false)
+  await update($, typed, () => null)
+  await update($, lesson, () => id)
+  await update($, isOpen, () => true)
+  await update($, seen, ids => [...ids, id])
+}
+
 // Swaps the terminal's picture without a redraw. A call starts the film of the moment over,
 // so an answer is met at once; the run before it stops by itself.
 let film = 0
@@ -111,7 +157,7 @@ async function play($: EngineInterface, run = ++film, step = 0): Promise<void> {
 // The lesson in the band, explained in the person's language.
 async function current($: EngineInterface): Promise<Lesson | undefined> {
   const id = await read($, lesson)
-  const now = lessons.find(l => l.id === id)
+  const now = [...lessons, ...(await read($, talk))].find(l => l.id === id)
   return now && inWords(now, (await read($, words))[now.id])
 }
 
@@ -125,7 +171,7 @@ async function moodOf($: EngineInterface): Promise<Mood> {
 }
 
 async function advance($: EngineInterface) {
-  const next = pick(parseLearner(await summary($)), await learned($), await read($, seen))
+  const next = pick(parseLearner(await summary($)), await learned($), await read($, seen), Math.random, [...lessons, ...(await read($, talk))])
   const quiz = asQuiz(await read($, mode))
   await update($, isQuiz, () => quiz)
   await update($, typed, () => null)
@@ -135,9 +181,37 @@ async function advance($: EngineInterface) {
   }
 }
 
-export const register: Register = on => {
+export const register: Register = (on, options) => {
+  let isLive = false
+  let said = ''
+  let quiet = 0
+
+  on('prompt.submit', async ($, e, next) => {
+    if (e.command === undefined && !e.isMeta) {
+      said = e.text
+    }
+    return next(e)
+  })
+
+  on('turn.complete', async ($, e, next) => {
+    const done = await next(e)
+    if (e.agentId !== undefined || said === '') {
+      return done
+    }
+    const [text, answer] = [said, e.answer]
+    said = ''
+    quiet -= 1
+    if (isLive && options.topics !== false && e.reason === 'answer' && quiet < 0 && text.trim().split(/\s+/).length > 4 && (await read($, waiting)) === null) {
+      void listen($, text, answer).then(isNew => { if (isNew) quiet = QUIET }).catch(() => {})
+    }
+    return done
+  })
+
   on('session.start', async ($, e, next) => {
     const started = await next(e)
+    isLive = e.isInteractive
+    const heard = await storedTalk($)
+    await update($, talk, () => heard)
     const kept = await $.store.get(MODE)
     await update($, mode, () => MODES.find(m => m === kept) ?? 'mix')
     const points = await storedScore($)
@@ -171,7 +245,7 @@ export const register: Register = on => {
     return (
       <Box width={0} height={0}>
         <Box position="absolute" anchor="above" bottom={0} left={2 - width} width={COLUMNS} height={ROWS}>
-          <Client key="icon" module="./icon.tsx" width={COLUMNS} height={ROWS} props={{ isOpen: await read($, isUnfolded), streak: (await read($, score)).streak, moves: await read($, moves) }} />
+          <Client key="icon" module="./icon.tsx" width={COLUMNS} height={ROWS} props={{ isOpen: await read($, isUnfolded), streak: (await read($, score)).streak, moves: await read($, moves), isCalling: (await read($, waiting)) !== null }} />
         </Box>
       </Box>
     )
@@ -180,6 +254,9 @@ export const register: Register = on => {
   on('ui.message', { element: 'icon' }, async ($, e, next) => {
     if (e.data === 'toggle') {
       await update($, isUnfolded, open => !open)
+      if (await read($, isUnfolded)) {
+        await answerCall($)
+      }
     } else {
       const still = (e.data as { isStill?: unknown } | null)?.isStill === true
       await update($, hasIcon, () => true)
@@ -252,6 +329,9 @@ export const register: Register = on => {
     const fox = isDesktop && (await read($, isStill)) && (
       <Button key="fox" label={isWoken ? 'Calm the fox' : 'Wake the fox'} dimColor onPress={wake} />
     )
+    const call = (await read($, waiting)) !== null && (
+      <Button key="call" label="✦ From your chat" onPress={() => answerCall($)} />
+    )
     const points = await read($, score)
     const marks = [grade(points), points.streak > 1 ? `${points.streak} in a row` : ''].filter(Boolean).join(' · ')
 
@@ -299,6 +379,7 @@ export const register: Register = on => {
           {quiz && <Input key="answer" placeholder="→ type your answer" submitLabel="check" onSubmit={check} />}
           <Button key="mode" label={shown} dimColor onPress={pickMode} />
           <Text dimColor>{grade(points)}</Text>
+          {call}
         </Box>
       )
     }
@@ -404,6 +485,7 @@ export const register: Register = on => {
                 <Button key="open" label="Show me" dimColor onPress={() => setOpen(true)} />
                 <Button key="mode" label={shown} dimColor onPress={pickMode} />
                 {fox}
+                {call}
                 <Button key="fold" label="Hide" dimColor onPress={fold} />
               </Box>
             ) : (
@@ -411,6 +493,7 @@ export const register: Register = on => {
                 <Button key="got-it" label="I know this one" hotkey="g" dimColor onPress={know} />
                 <Button key="mode" label={shown} hotkey="m" dimColor onPress={pickMode} />
                 {fox}
+                {call}
                 <Button key="close" label="Hide" hotkey="c" dimColor onPress={close} />
                 <Button key="next" label="Next" hotkey="n" variant="primary" onPress={another} />
               </Box>
@@ -442,6 +525,7 @@ export const register: Register = on => {
           <Button key="next" label="Next" hotkey="n" onPress={another} />
           <Button key="close" label="Close" hotkey="c" role="dismiss" onPress={close} />
           <Button key="mode" label={shown} hotkey="m" dimColor onPress={pickMode} />
+          {call}
         </Box>
       </Box>
     )

@@ -51,6 +51,7 @@ const LENS = [
 const BIG_PUPIL = ['KKK', 'KKK', 'KKK']
 const SMALL_Z = ['GG.', '.G.', '.GG']
 const BIG_Z = ['GGGG', '..G.', '.G..', 'GGGG']
+const CALL = ['.YYY.', 'YYKYY', 'YYKYY', 'YYYYY', 'YYKYY', '.YYY.']
 const STAR = ['.Y.', 'YYY', '.Y.']
 
 export const TICK_MS = 70
@@ -60,7 +61,8 @@ const ACT = 60 // about 4 seconds: a small hop, then one of the acts below
 const ACTS = ['look', 'wink', 'wag', 'nap'] as const
 const READS = [0, 1, 1, 0, -1, -1] // along the line it reads
 
-export type Moment = { tick: number; isOpen: boolean; jump: number } // jump: ticks left of it
+// jump: ticks left of it; isCalling: it has something new to show
+export type Moment = { tick: number; isOpen: boolean; jump: number; isCalling?: boolean }
 
 // How the fox holds itself. Tick 0 is its resting pose: it stays there when less motion is asked for.
 type Pose = { up: number; turn: number; nod: number; tail: number; eyes: 'open' | 'wink' | 'shut' | 'happy'; ears: 'up' | 'left' | 'both'; stretch?: number }
@@ -76,7 +78,7 @@ const bounce = (part: number) => {
   return height < 0.3 ? -SQUASH * (1 - height / 0.3) : STRETCH * Math.abs(Math.cos(part * 2 * Math.PI))
 }
 
-function pose({ tick, isOpen, jump }: Moment): Pose {
+function pose({ tick, isOpen, jump, isCalling }: Moment): Pose {
   const breath = Math.floor(tick / 11) % 2
   if (jump > 0) {
     const part = Math.max(0, jump - 2) / (JUMP_TICKS - 2) // the last two ticks are the landing
@@ -89,7 +91,8 @@ function pose({ tick, isOpen, jump }: Moment): Pose {
     return { up: 0, turn, nod: breath, tail: sway(tick, 9), eyes: at >= 50 && at < 53 ? 'shut' : 'open', ears: at >= 30 && at < 36 ? 'left' : 'up' }
   }
 
-  const act = ACTS[Math.floor(tick / ACT) % ACTS.length]
+  const next = ACTS[Math.floor(tick / ACT) % ACTS.length]
+  const act = isCalling && next === 'nap' ? 'wag' : next // no sleeping on it
   if (act === 'nap') {
     // Nods off, then a start: ears up, eyes open.
     return at < 54
@@ -144,7 +147,7 @@ export function draw(moment: Moment): string[] {
     else onHead(10 + turn, 7, PUPIL)
   }
 
-  const { tick, isOpen, jump } = moment
+  const { tick, isOpen, jump, isCalling } = moment
   if (isOpen && jump === 0) {
     onHead(8, 4, LENS)
     if (eyes === 'shut') onHead(9, 7, ['GGGGG'])
@@ -155,6 +158,7 @@ export function draw(moment: Moment): string[] {
     stamp(0, far - 3, STAR)
     stamp(16, -2 - far, STAR)
   }
+  if (isCalling && jump === 0) stamp(15, -5 + (Math.floor(tick / 6) % 2), CALL)
   const at = tick % ACT
   if (!isOpen && jump === 0 && ears === 'both') {
     // Z's drift up while it naps.

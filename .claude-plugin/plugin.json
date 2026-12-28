@@ -6,5 +6,13 @@
     "name": "te-o-o-o"
   },
   "license": "MIT",
-  "types": "./types/index.d.ts"
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "topics": {
+      "type": "boolean",
+      "title": "Lessons from the conversation",
+      "description": "Now and then, ask Claude Haiku for a small lesson about what you just said. It counts in your usage, a little.",
+      "default": true
+    }
+  }
 }
