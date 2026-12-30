@@ -403,7 +403,7 @@ export const register: Register = (on, options) => {
     )
     if (!isDesktop && !opened) {
       return (
-        <Box gap="sm" flexWrap="wrap" marginTop={1}>
+        <Box flexDirection={quiz ? 'column' : 'row'} columnGap={2} marginTop={1}>
           <Button key="open" plain onPress={() => setOpen(true)}>
             {/* In a Box, or the terminal inverts the whole sentence under the pointer. */}
             <Box>
@@ -416,10 +416,13 @@ export const register: Register = (on, options) => {
               )}
             </Box>
           </Button>
-          {quiz && <Input key="answer" placeholder="→ type your answer" submitLabel="check" onSubmit={check} />}
-          <Button key="mode" label={shown} dimColor onPress={pickMode} />
-          <Text dimColor>{grade(points)}</Text>
-          {call}
+          {/* A quiz's field has its own row, under the sentence and past the fox. */}
+          <Box gap="sm" flexWrap="wrap" marginLeft={quiz ? 4 : 0}>
+            {quiz && <Input key="answer" placeholder="→ type your answer" submitLabel="check" onSubmit={check} />}
+            <Button key="mode" label={shown} dimColor onPress={pickMode} />
+            <Text dimColor>{grade(points)}</Text>
+            {call}
+          </Box>
         </Box>
       )
     }
