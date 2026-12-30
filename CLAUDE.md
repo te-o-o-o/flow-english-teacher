@@ -2,8 +2,8 @@
 
 | File | Role | Rule |
 |---|---|---|
-| `rules.md` | what Claude is told: when and how to correct | embedded in the binary: rebuild after editing |
-| `main.go` | hooks (`start`, `stop`), level, log | never stores the user's sentences |
+| `rules.md` | what Claude is told: when and how to correct | `{tags}` is filled in from the lessons |
+| `hooks/level.ts` | reads the footers: level, habits, own language | never stores the user's sentences |
 | `hooks/hooks.json` | wires the hooks and the band | |
 | `hooks/lessons.ts` | the lessons, and which comes next | written in English |
 | `hooks/language.ts` | puts the lessons up to B1 in the learner's language | asks a model once per language, never at a click |
@@ -15,12 +15,12 @@
 | `hooks/icon.tsx` | the desktop app's fox, on screen | runs apart from the hooks: it can only post messages |
 | `hooks/fox.ts` | the fox's pixels and what it does at each moment | one letter per pixel, no Claude Code in it |
 
-Commands: `go vet ./... && go test ./...`, `claude plugin validate . && claude plugin test .`, `go build -o flow-english-teacher .`, `claude --plugin-dir "$PWD"`.
+Commands: `claude plugin validate . && claude plugin test .`, `claude --plugin-dir "$PWD"`.
 
 Commit scopes: `rules`, `lessons`, `level`, `band`.
 
-Trap: the footer shape is defined in both `rules.md` and the `footer` regexp in `main.go`. Change them together.
+Trap: the footer shape is defined in both `rules.md` and `FOOTER` in `hooks/level.ts`. Change them together.
 
-Trap: `lessons.ts` parses what `flow-english-teacher` prints (`summary` in `main.go`), and its tags must be listed in `rules.md`. Each example marks what a quiz hides as `{answer|hint}`.
+Trap: each example marks what a quiz hides as `{answer|hint}`.
 
 Trap: a live test must leave Claude Code with ctrl+c twice. Killed too early, twice, Claude Code decides fullscreen fails on this machine and turns it off (`/tui fullscreen` brings it back).

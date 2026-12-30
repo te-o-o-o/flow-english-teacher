@@ -1,15 +1,16 @@
 # Notes
 
 - The language of a message is detected by Claude, not by code: mixed messages defeat simple detectors.
-- The Stop hook reads the footer from Claude's reply, so logging needs no tool call or permission prompt.
+- The plugin reads the footer from Claude's reply when the turn ends, so logging needs no tool call or permission prompt.
 - The level is recomputed from the log each session. It is Claude's estimate, not an exam result.
 - The level given to Claude is refreshed at session start only, not mid-session.
 
+- It was a Go program first, called by hooks. Every person had to build it, and without it there were no corrections: it is all TypeScript inside the plugin now, so installing is one line on every system.
 - Lessons are written by hand, not generated: a click is instant, costs no tokens and cannot invent a rule.
 - The learner's own language comes from the settings, never from their messages: nothing they write is stored. English is skipped, since someone who practises it may have set everything to it.
 - Other languages are translated by a model once, from the English text, and checked for shape only: a wrong nuance can slip in. English and French are by hand.
 - The quiz field sits on the line itself: Claude Code gives the keyboard to a field the person clicks, not to one drawn after a button press, and the keys would go to the prompt.
-- A quiz knows one answer. Another correct word is marked wrong, so the card shows the expected one rather than explaining the mistake.
+- A quiz takes the synonyms its lesson lists. Another correct word is still marked wrong, so the card shows the expected one rather than explaining the mistake.
 - In the desktop app, a Box gets rounded corners from `borderStyle="round"`: not documented, seen in version 20.3155.1. An SVG label put the row out of line.
 - The grade covers the last 10 answers, so it follows progress. A quiz whose answer was shown is replaced on Close: asking it again would be a free point.
 - The desktop app frames anything above the prompt across the whole width, so the folded teacher is an icon that floats from the `BesidePrompt` cell. That place takes no picture, so it is drawn in pixels, a Box per run.
@@ -24,4 +25,4 @@
 
 - macOS (arm64), Claude Code 2.1.358: tests, and real sessions in French, English and mixed, and the lesson band and its mode button used with the mouse in a simulated terminal.
 - macOS, Claude Desktop 20.3155.1, Code tab, local session, dark theme: the band, by hand. Light theme: not seen.
-- Linux, Windows: the Go tests pass in CI; the band and the detection of the system's language have not run there.
+- Linux, Windows: the tests run in CI; the band and the detection of the system's language have not run there.
