@@ -9,9 +9,6 @@ export type Words = { title?: string; meaning: string; tip: string; hint?: strin
 
 const basic = lessons.filter(l => l.level === 'A2' || l.level === 'B1')
 
-// Reads the line printed by `flow-english-teacher` (summary, in main.go). '' is unknown.
-export const parseLanguage = (text: string): string => /^Own language: (.+)$/m.exec(text)?.[1]?.trim() ?? ''
-
 // undefined: this language has to be translated. An unknown one stays in English.
 export const byHand = (language: string): Record<string, Words> | undefined =>
   language === '' ? {} : /^(fr([-_]|$)|french|français)/i.test(language) ? french : undefined

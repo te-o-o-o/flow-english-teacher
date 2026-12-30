@@ -4,10 +4,12 @@ import type { EngineInterface, Register } from 'claude-code'
 import { FACES, FILMS } from './face'
 import type { Mood } from './face'
 import { COLUMNS, ROWS } from './icon'
-import { byHand, inWords, missing, parseLanguage, readWords, request } from './language'
+import { byHand, inWords, missing, readWords, request } from './language'
 import type { Words } from './language'
-import { MODES, NO_SCORE, addAnswer, cloze, grade, isExact, isRight, lessons, parseLearner, pick } from './lessons'
-import type { Kind, Lesson, Mode, Score } from './lessons'
+import { instructions, levelOf, ownLanguage, readFooter, recurring } from './level'
+import type { Entry } from './level'
+import { MODES, NO_SCORE, TAGS, addAnswer, cloze, grade, isExact, isRight, lessons, pick } from './lessons'
+import type { Kind, Learner, Lesson, Mode, Score } from './lessons'
 import { readTalk, requestTalk } from './talk'
 import { APPROVED, CHANGES, LESSON, SHOWN, remark } from './remarks'
 
@@ -30,6 +32,7 @@ const waiting = atom({ plugin: 'flow-english-teacher', key: 'waiting' } as const
 const words = atom({ plugin: 'flow-english-teacher', key: 'words' } as const, {})
 
 // In $.store, kept across sessions.
+const LOG = 'log' // the level and mistakes of each English message
 const LEARNED = 'learned' // lessons marked "Got it"
 const MODE = 'mode'
 const SCORE = 'score'
@@ -72,15 +75,31 @@ async function storedScore($: EngineInterface): Promise<Score> {
 
 const asQuiz = (m: Mode) => m === 'quiz' || (m === 'mix' && Math.random() < 0.5)
 
-// Without the binary (not built yet), lessons still show, in English, at the default level.
-async function summary($: EngineInterface): Promise<string> {
-  const run = await $.process.run([`${$.plugin.root}/flow-english-teacher`], { timeoutMs: 2000 }).catch(() => null)
-  return run?.stdout ?? ''
+// ponytail: the whole log, rewritten each time. The store holds 4 MiB: tens of thousands of messages.
+async function storedLog($: EngineInterface): Promise<Entry[]> {
+  const value = await $.store.get(LOG)
+  return Array.isArray(value) ? (value as Entry[]) : []
+}
+
+async function learner($: EngineInterface): Promise<Learner> {
+  const log = await storedLog($)
+  return { level: levelOf(log) ?? 'B1', recurring: recurring(log) }
+}
+
+// The person's own language: the one set in Claude Code, then the system's. '' is unknown.
+// Each system has its own command, and the others' are not there: they answer nothing.
+async function findLanguage($: EngineInterface): Promise<string> {
+  const run = async (...command: string[]) => (await $.process.run(command, { timeoutMs: 2000 }).catch(() => null))?.stdout ?? ''
+  const set = await $.settings.read({ key: 'language' }).catch(() => undefined)
+  const mac = (await run('defaults', 'read', '-g', 'AppleLanguages')).match(/[A-Za-z]{2,3}(?:-[A-Za-z0-9]+)*/g) ?? []
+  const windows = mac.length > 0 ? [] : (await run('reg', 'query', 'HKCU\\Control Panel\\International\\User Profile', '/v', 'Languages')).split('REG_MULTI_SZ')[1]?.trim().split('\\0') ?? []
+  const linux = [...((await $.env.get('LANGUAGE')) ?? '').split(':'), await $.env.get('LC_ALL'), await $.env.get('LC_MESSAGES'), await $.env.get('LANG')]
+  return ownLanguage([set, ...mac, ...windows, ...linux].map(l => (typeof l === 'string' ? l : '')))
 }
 
 // Once per language, and only what is missing: a request that fails is made again next session.
 async function translate($: EngineInterface) {
-  const language = parseLanguage(await summary($))
+  const language = await findLanguage($)
   let done = await read($, words)
   if (byHand(language) !== undefined || missing(done).length === 0) {
     return
@@ -103,10 +122,9 @@ const KEPT = 100
 
 // Never waited for: the conversation goes on, and the lesson comes when it is ready.
 async function listen($: EngineInterface, said: string, answer: string): Promise<boolean> {
-  const about = await summary($)
   const past = await read($, talk)
-  const { level } = parseLearner(about)
-  const prompt = requestTalk(parseLanguage(about), level, said, answer, past.slice(-30).map(l => l.title))
+  const { level } = await learner($)
+  const prompt = requestTalk(await findLanguage($), level, said, answer, past.slice(-30).map(l => l.title))
   const reply = await $.model.complete({ model: 'haiku', prompt, maxTokens: 2000, timeoutMs: 60_000 })
   // Its level is the person's own, within those of the lessons.
   const heard = reply.isAnswered ? readTalk(reply.text, level === 'A1' ? 'A2' : level === 'C2' ? 'C1' : (level as Lesson['level'])) : null
@@ -175,7 +193,7 @@ async function moodOf($: EngineInterface): Promise<Mood> {
 }
 
 async function advance($: EngineInterface) {
-  const next = pick(parseLearner(await summary($)), await learned($), await read($, seen), Math.random, [...lessons, ...(await read($, talk))])
+  const next = pick(await learner($), await learned($), await read($, seen), Math.random, [...lessons, ...(await read($, talk))])
   const quiz = asQuiz(await read($, mode))
   await update($, isQuiz, () => quiz)
   await update($, typed, () => null)
@@ -190,6 +208,14 @@ export const register: Register = (on, options) => {
   let said = ''
   let quiet = 0
 
+  // What Claude is told: when to correct, and how, for this person.
+  on('prompt.context', async ($, e, next) => {
+    const { blocks, ...rest } = await next(e)
+    const rules = await $.fs.read(`${$.plugin.root}/rules.md`)
+    const text = instructions(rules, TAGS, await storedLog($), await findLanguage($))
+    return { ...rest, blocks: [...blocks, { name: 'flow-english-teacher', text }] }
+  })
+
   on('prompt.submit', async ($, e, next) => {
     if (e.command === undefined && !e.isMeta) {
       said = e.text
@@ -199,7 +225,14 @@ export const register: Register = (on, options) => {
 
   on('turn.complete', async ($, e, next) => {
     const done = await next(e)
-    if (e.agentId !== undefined || said === '') {
+    if (e.agentId !== undefined) {
+      return done
+    }
+    const entry = readFooter(e.answer)
+    if (entry !== null) {
+      await $.store.set(LOG, [...(await storedLog($)), entry])
+    }
+    if (said === '') {
       return done
     }
     const [text, answer] = [said, e.answer]
@@ -222,7 +255,7 @@ export const register: Register = (on, options) => {
     await update($, score, () => points)
     const woken = (await $.store.get(MOVES)) !== false
     await update($, moves, () => woken)
-    const language = parseLanguage(await summary($))
+    const language = await findLanguage($)
     const ready = byHand(language) ?? ((await $.store.get(WORDS + language)) as Record<string, Words> | null | undefined) ?? {}
     await update($, words, () => ready)
     await advance($)

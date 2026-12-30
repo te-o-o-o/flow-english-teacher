@@ -16,7 +16,7 @@ export type Lesson = {
   tag?: string
 }
 
-const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2']
+export const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2']
 
 export const lessons: Lesson[] = [
   // Tenses
@@ -158,6 +158,9 @@ export const lessons: Lesson[] = [
   { id: 'elephant', kind: 'expression', level: 'C1', title: 'the elephant in the room', meaning: 'An obvious problem nobody mentions.', example: 'Let\'s talk about the {elephant in the room|obvious problem}: we have no backups.', also: ['obvious problem'], tip: '"Address the elephant in the room" is the usual verb.' },
 ]
 
+// The mistakes a lesson answers: rules.md names them all, so a lesson can follow.
+export const TAGS = [...new Set(lessons.flatMap(l => l.tag ?? []))]
+
 export const MODES = ['mix', 'lesson', 'quiz'] as const
 export type Mode = (typeof MODES)[number]
 
@@ -205,13 +208,6 @@ export function grade({ last }: Score): string {
 }
 
 export type Learner = { level: string; recurring: string[] }
-
-// Reads what `flow-english-teacher` prints with no argument (summary, in main.go).
-export function parseLearner(text: string): Learner {
-  const level = /^Current level: ([ABC][12])$/m.exec(text)?.[1] ?? 'B1'
-  const list = /^Recurring mistakes: (.*)$/m.exec(text)?.[1] ?? ''
-  return { level, recurring: list.split(', ') }
-}
 
 // The lessons of repeated mistakes first, then those nearest the learner's level.
 export function pick(learner: Learner, learned: string[], seen: string[], random = Math.random, all = lessons): Lesson | null {

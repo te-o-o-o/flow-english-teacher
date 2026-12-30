@@ -1,6 +1,6 @@
 <h1 align="center">flow-english-teacher</h1>
 <p align="center">Write to Claude in your language or in English. Only your English gets corrected. The rest is your problem.</p>
-<p align="center"><sub>v0.1.0 · Go · Claude Code plugin · MIT</sub></p>
+<p align="center"><sub>v0.1.0 · TypeScript · Claude Code plugin · MIT</sub></p>
 <p align="center"><a href="#features">Features</a> · <a href="#install">Install</a> · <a href="#usage">Usage</a> · <a href="#development">Development</a></p>
 
 ## Features
@@ -15,12 +15,15 @@
 
 ## Install
 
-No release yet. From source, with Go 1.23+:
+In Claude Code:
 
-```sh
-go build -o flow-english-teacher .
-claude --plugin-dir "$PWD"
 ```
+/plugin install flow-english-teacher --marketplace te-o-o-o/flow-english-teacher
+```
+
+In the Claude desktop app: **+** next to the message box, **Plugins**, **Add marketplace** with `te-o-o-o/flow-english-teacher`, then **Add plugin**.
+
+Then open a new session. Nothing to build or download, and nothing to pay on top of your Claude plan.
 
 ## Usage
 
@@ -40,13 +43,13 @@ Now and then, a lesson comes from your conversation: the English you would need 
 
 Click the line to open the lesson: **Got it** never shows it again, **Next** picks another, **Close** folds it. From the keyboard: `ctrl+x` `tab`, then `g`, `n`, `c`, or `m` for the mode once it is open.
 
-`./flow-english-teacher` prints your level and recurring mistakes. The log is `flow-english-teacher/log.jsonl` in your user config folder (`~/Library/Application Support` on macOS); set `FLOW_ENGLISH_TEACHER_DIR` to move it, delete it to start over.
+To know your level and the mistakes you repeat, ask Claude: "what is my English level?".
 
 ## Development
 
 ```sh
-go vet ./... && go test ./...
 claude plugin validate . && claude plugin test .
+claude --plugin-dir "$PWD"
 ```
 
 ## License

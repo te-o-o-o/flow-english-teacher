@@ -24,7 +24,7 @@ Put it at the very end of your final message, in exactly this shape, because a s
 - "I work here since 2 years" → "I've worked here for 2 years": <why, in the language set by the current level> [present-perfect]
 
 - The level (A1, A2, B1, B2, C1, C2) is your honest estimate for this message alone. Do not copy the current level below.
-- One line per correction, most useful first, ending with one kebab-case tag. Use one of these when it fits, so lessons can follow: present-perfect, past-simple, third-person-s, articles, uncountable-nouns, question-order, modal-verbs, gerund-infinitive, prepositions, false-friends, conditionals, future, comparatives, word-choice.
+- One line per correction, most useful first, ending with one kebab-case tag. Use one of these when it fits, so lessons can follow: {tags}.
 - Nothing to correct: the 📝 line alone. Do not invent mistakes or add praise.
 - Never put secrets, tokens or personal data in the footer.
 
